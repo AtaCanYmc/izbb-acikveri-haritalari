@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izmir-nobetci-eczane-haritasi-v1.1.0...izmir-nobetci-eczane-haritasi-v1.1.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** override minimatch to &gt;=11.0.8 and run audit fix ([2bc604c](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/2bc604c9a40b3dc4b72a8ad958457cd517b7d4dd))
+
 ## [1.1.0](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izmir-nobetci-eczane-haritasi-v1.0.1...izmir-nobetci-eczane-haritasi-v1.1.0) (2026-11-22)
 
 
