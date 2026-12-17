@@ -285,7 +285,7 @@ export const DownloadModal = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="download-modal-title"
-            className="fixed inset-0 z-[2000] flex items-center justify-center p-4"
+            className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-4"
         >
             {/* Backdrop */}
             <div

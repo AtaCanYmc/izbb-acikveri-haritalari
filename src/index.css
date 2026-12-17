@@ -1,8 +1,141 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* -------------------------------------------------------------------------
+ * Fonts: Inter Variable, self-hosted (SIL OFL 1.1, see public/fonts/).
+ * Latin + Latin Extended subsets cover Turkish (ç ğ ı İ ö ş ü).
+ * ---------------------------------------------------------------------- */
+@font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* -------------------------------------------------------------------------
+ * Design tokens ("Körfez").
+ * Raw values live in :root / .dark / .high-contrast; Tailwind utilities
+ * (bg-surface, text-fg, border-line, shadow-e2, rounded-card, ...) read them
+ * through @theme inline so one class works in every theme.
+ * ---------------------------------------------------------------------- */
+:root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --surface-2: #f1f4f8;
+    --surface-raised: rgba(255, 255, 255, 0.96);
+    --overlay: rgba(15, 23, 42, 0.48);
+
+    --fg: #0f172a;
+    --fg-muted: #475569;
+    --fg-subtle: #64748b;
+
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+
+    --accent: #0369a1;
+    --accent-hover: #075985;
+    --accent-soft: #e0f2fe;
+    --accent-fg: #0369a1;
+    --on-accent: #ffffff;
+
+    --ok: #047857;
+    --ok-soft: #ecfdf5;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+
+    --select: #f59e0b;
+    --focus: #0369a1;
+
+    --elev-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --elev-2: 0 2px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
+    --elev-3: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+    /* Stacking scale. Leaflet panes live inside a z-0 map wrapper below all of these. */
+    --z-map-overlay: 300;
+    --z-map-controls: 400;
+    --z-panel-backdrop: 450;
+    --z-panel: 500;
+    --z-sheet: 600;
+    --z-popover: 650;
+    --z-header: 700;
+    --z-dialog: 900;
+    --z-toast: 1000;
+    --z-system: 1100;
+
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 300ms;
+}
+
+html.dark {
+    --bg: #0b1220;
+    --surface: #111a2b;
+    --surface-2: #172238;
+    --surface-raised: rgba(17, 26, 43, 0.96);
+    --overlay: rgba(2, 6, 23, 0.64);
+
+    --fg: #e6ebf2;
+    --fg-muted: #9aa7b8;
+    --fg-subtle: #7c8899;
+
+    --line: #24324a;
+    --line-strong: #33455f;
+
+    --accent: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --accent-fg: #7dd3fc;
+    --on-accent: #ffffff;
+
+    --ok: #34d399;
+    --ok-soft: rgba(52, 211, 153, 0.12);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.12);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+
+    --focus: #38bdf8;
+
+    --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --elev-2: 0 2px 8px rgba(0, 0, 0, 0.45);
+    --elev-3: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+html.high-contrast {
+    --bg: #000000;
+    --surface: #000000;
+    --surface-2: #000000;
+    --surface-raised: #000000;
+    --fg: #ffffff;
+    --fg-muted: #ffffff;
+    --fg-subtle: #ffffff;
+    --line: #ffffff;
+    --line-strong: #ffffff;
+    --accent: #ffff00;
+    --accent-hover: #ffff00;
+    --accent-soft: #000000;
+    --accent-fg: #00ffff;
+    --on-accent: #000000;
+    --focus: #ffff00;
+}
+
 @theme {
-    --color-primary: #0284c7; /* İzmir Deniz Mavisi */
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+    --color-primary: #0284c7; /* İzmir Deniz Mavisi (legacy alias) */
     --color-primary-hover: #0369a1;
     --color-izmir-50: #f0f9ff;
     --color-izmir-100: #e0f2fe;
@@ -21,6 +154,41 @@
     --color-card-dark: #1e293b;
     --color-border-light: #e2e8f0;
     --color-border-dark: #334155;
+
+    --radius-control: 6px;
+    --radius-card: 10px;
+    --radius-panel: 14px;
+
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@theme inline {
+    --color-canvas: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-raised: var(--surface-raised);
+    --color-overlay: var(--overlay);
+    --color-fg: var(--fg);
+    --color-fg-muted: var(--fg-muted);
+    --color-fg-subtle: var(--fg-subtle);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-fg: var(--accent-fg);
+    --color-on-accent: var(--on-accent);
+    --color-ok: var(--ok);
+    --color-ok-soft: var(--ok-soft);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-select: var(--select);
+
+    --shadow-e1: var(--elev-1);
+    --shadow-e2: var(--elev-2);
+    --shadow-e3: var(--elev-3);
 }
 
 :root {
@@ -54,8 +222,26 @@ html.dark {
 
 /* Accessible focus ring style */
 :focus-visible {
-    outline: 2px solid #0284c7;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
+}
+
+/* Respect reduced-motion: collapse transitions/animations app-wide. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Skeleton shimmer used by ui/Skeleton */
+@keyframes skeleton-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
 }
 
 /* Prevent layout shifts and scrolling bleed */
@@ -188,4 +374,103 @@ html.high-contrast button[aria-pressed="true"] * {
 html.high-contrast :focus-visible {
     outline: 3px solid #ffff00 !important;
     outline-offset: 2px !important;
+}
+
+/* -------------------------------------------------------------------------
+ * Map markers (Leaflet divIcons from src/components/map/mapIcons.tsx)
+ * ---------------------------------------------------------------------- */
+.km-marker {
+    background: transparent;
+    border: 0;
+}
+
+.km-marker .km-marker__pin {
+    position: absolute;
+    inset: 0;
+    filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.35));
+    transition: transform var(--dur-fast) var(--ease-standard);
+    transform-origin: 50% 100%;
+}
+
+.km-marker .km-marker__glyph {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.km-marker:hover .km-marker__pin {
+    transform: scale(1.08);
+}
+
+.km-marker--selected {
+    z-index: 1000 !important;
+}
+
+.km-marker--selected .km-marker__pin {
+    filter: drop-shadow(0 0 0 var(--select)) drop-shadow(0 0 3px var(--select)) drop-shadow(0 2px 4px rgba(15, 23, 42, 0.4));
+}
+
+.km-marker:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 9999px;
+}
+
+.km-cluster {
+    background: transparent;
+    border: 0;
+}
+
+.km-cluster__bubble {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--fg);
+    border: 3px solid var(--km-cluster-color, var(--accent));
+    box-shadow: var(--elev-2);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.km-cluster:hover .km-cluster__bubble {
+    transform: scale(1.06);
+}
+
+.km-cluster:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 9999px;
+}
+
+.km-user-location {
+    background: transparent;
+    border: 0;
+}
+
+.km-user-location__dot {
+    position: absolute;
+    inset: 6px;
+    border-radius: 9999px;
+    background: #2563eb;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.4);
+}
+
+.km-user-location__halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: rgba(37, 99, 235, 0.22);
+    animation: km-locate-pulse 2.4s ease-out infinite;
+}
+
+@keyframes km-locate-pulse {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    100% { transform: scale(1.6); opacity: 0; }
 }

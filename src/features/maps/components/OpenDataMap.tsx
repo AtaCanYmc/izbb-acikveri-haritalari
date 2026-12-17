@@ -1,11 +1,13 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {MapContainer, Marker, Popup, TileLayer, useMap, ZoomControl} from 'react-leaflet';
+import {MapContainer, Marker, Popup, TileLayer, useMap} from 'react-leaflet';
+import toast from 'react-hot-toast';
+import {LocateFixed, Maximize2, Minus, Plus} from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import 'leaflet.markercluster';
-import {getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
+import {createClusterIcon, DEFAULT_MARKER_COLOR, getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
 import type {MapPoint} from '../types/mapData.ts';
 import type {MultiStopRouteSummary} from '../domain/routePlanner.ts';
 import {
@@ -20,15 +22,12 @@ import {detectInitialMapRenderPreset, type MapRenderPreset} from '../utils/mapPe
 import {getTileLayerConfig} from '../utils/mapTileConfig.ts';
 import {
     clusterPointsInGrid,
+    computePointsBounds,
     filterPointsByBounds,
     type ClusterBucket,
     type GeoBounds,
 } from '../utils/viewportBounds.ts';
 import type {ClusterWorkerRequest, ClusterWorkerResponse} from '../workers/clusterWorker.ts';
-import {escapeHtml, sanitizeUrl} from '../../../utils/security.ts';
-
-// Default icon is no longer globally set to avoid overriding custom icons
-// L.Marker.prototype.options.icon = DefaultIcon;
 
 const IZMIR_CENTER: [number, number] = [38.4237, 27.1428];
 
@@ -43,17 +42,11 @@ interface OpenDataMapProps {
     measurement?: PointDistanceMeasurement | null;
     routeSummary?: MultiStopRouteSummary | null;
     isDarkMode?: boolean;
+    /** Category accent used for markers and cluster rings. */
+    markerColor?: string;
+    /** Identifies the dataset; the camera fits to the data once per key. */
+    dataKey?: string;
 }
-
-const ChangeView = ({center}: { center: [number, number] }) => {
-    const map = useMap();
-
-    useEffect(() => {
-        map.setView(center, 13);
-    }, [center, map]);
-
-    return null;
-};
 
 const MapResizer = memo(({selectedPoint, preset}: { selectedPoint: MapPoint | null; preset: MapRenderPreset }) => {
     const map = useMap();
@@ -83,49 +76,138 @@ const MapResizer = memo(({selectedPoint, preset}: { selectedPoint: MapPoint | nu
     return null;
 });
 
-const LocationButton = memo(({userLocation, preset}: { userLocation: [number, number] | null; preset: MapRenderPreset }) => {
-    const map = useMap();
+const toLeafletBounds = (bounds: GeoBounds) =>
+    L.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]);
 
-    const handleClick = () => {
-        if (!userLocation) {
-            window.alert('Konumunuz henüz alınamadı. Lütfen izin verdiğinizden emin olun.');
+const FIT_PADDING_TOP_LEFT: L.PointExpression = [48, 88];
+const FIT_PADDING_BOTTOM_RIGHT: L.PointExpression = [64, 48];
+
+const fitMapToPoints = (map: L.Map, points: MapPoint[], animate: boolean) => {
+    const bounds = computePointsBounds(points);
+    if (!bounds) {
+        return false;
+    }
+    map.fitBounds(toLeafletBounds(bounds), {
+        paddingTopLeft: FIT_PADDING_TOP_LEFT,
+        paddingBottomRight: FIT_PADDING_BOTTOM_RIGHT,
+        maxZoom: 15,
+        animate,
+    });
+    return true;
+};
+
+/** Fits the camera to the dataset once per dataKey, when its first points arrive. */
+const FitToDataOnLoad = memo(({points, dataKey, preset}: { points: MapPoint[]; dataKey?: string; preset: MapRenderPreset }) => {
+    const map = useMap();
+    const fittedKeyRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        const key = dataKey ?? '__default__';
+        if (fittedKeyRef.current === key || points.length === 0) {
             return;
         }
+        if (fitMapToPoints(map, points, preset.animateFlyTo)) {
+            fittedKeyRef.current = key;
+        }
+    }, [map, points, dataKey, preset]);
 
+    return null;
+});
+
+const CONTROL_BUTTON_CLASS =
+    'flex h-10 w-10 items-center justify-center text-fg-muted transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent';
+
+/** Single grouped control stack on the map's right edge: zoom, locate, fit to data. */
+const MapControls = memo(({
+    points,
+    userLocation,
+    onRequestLocation,
+    preset,
+}: {
+    points: MapPoint[];
+    userLocation: [number, number] | null;
+    onRequestLocation: () => Promise<[number, number] | null>;
+    preset: MapRenderPreset;
+}) => {
+    const map = useMap();
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const [isLocating, setIsLocating] = useState(false);
+
+    useEffect(() => {
+        const element = containerRef.current;
+        if (!element) {
+            return;
+        }
+        L.DomEvent.disableClickPropagation(element);
+        L.DomEvent.disableScrollPropagation(element);
+    }, []);
+
+    const flyTo = (target: [number, number]) => {
         if (preset.animateFlyTo) {
-            map.flyTo(userLocation, 15, {duration: preset.flyToDuration});
+            map.flyTo(target, 15, {duration: preset.flyToDuration});
         } else {
-            map.setView(userLocation, 15, {animate: false});
+            map.setView(target, 15, {animate: false});
+        }
+    };
+
+    const handleLocate = async () => {
+        if (userLocation) {
+            flyTo(userLocation);
+            return;
+        }
+        setIsLocating(true);
+        const location = await onRequestLocation();
+        setIsLocating(false);
+        if (location) {
+            flyTo(location);
+        } else {
+            toast.error('Konumunuz alınamadı. Tarayıcı konum iznini kontrol edin.', {id: 'locate-error'});
         }
     };
 
     return (
-        <div className="leaflet-bottom leaflet-right !mb-24 !ml-3">
-            <div className="leaflet-control">
+        <div className="leaflet-top leaflet-right">
+            <div
+                ref={containerRef}
+                className="leaflet-control !mr-3 !mt-[72px] md:!mt-3 flex flex-col overflow-hidden rounded-card border border-line bg-surface-raised shadow-e2 divide-y divide-line"
+                role="group"
+                aria-label="Harita kontrolleri"
+            >
+                <button type="button" className={CONTROL_BUTTON_CLASS} onClick={() => map.zoomIn()} aria-label="Yakınlaştır" title="Yakınlaştır">
+                    <Plus size={18} aria-hidden="true"/>
+                </button>
+                <button type="button" className={CONTROL_BUTTON_CLASS} onClick={() => map.zoomOut()} aria-label="Uzaklaştır" title="Uzaklaştır">
+                    <Minus size={18} aria-hidden="true"/>
+                </button>
                 <button
-                    onClick={handleClick}
-                    className="bg-white dark:bg-slate-800 p-3 rounded-xl shadow-2xl border-2 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-90"
-                    title="Konumuma Dön"
+                    type="button"
+                    className={CONTROL_BUTTON_CLASS}
+                    onClick={() => fitMapToPoints(map, points, preset.animateFlyTo)}
+                    disabled={points.length === 0}
+                    aria-label="Tüm noktaları göster"
+                    title="Tüm noktaları göster"
                 >
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className={`w-6 h-6 ${userLocation ? 'text-blue-600' : 'text-slate-400'}`}
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                    >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
-                              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        <circle cx="12" cy="12" r="3" fill="currentColor" className="opacity-20"/>
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                              d="M12 2v2m0 16v2m10-10h-2M4 10H2"/>
-                    </svg>
+                    <Maximize2 size={16} aria-hidden="true"/>
+                </button>
+                <button
+                    type="button"
+                    className={CONTROL_BUTTON_CLASS}
+                    onClick={() => void handleLocate()}
+                    aria-label="Konumuma git"
+                    title="Konumuma git"
+                    aria-busy={isLocating}
+                >
+                    <LocateFixed size={17} aria-hidden="true" className={clsxLocate(userLocation, isLocating)}/>
                 </button>
             </div>
         </div>
     );
 });
 
+const clsxLocate = (userLocation: [number, number] | null, isLocating: boolean) => {
+    if (isLocating) return 'animate-pulse text-accent-fg';
+    return userLocation ? 'text-accent-fg' : '';
+};
 
 const UserLocationMarker = memo(({userLocation}: { userLocation: [number, number] | null }) => {
     if (!userLocation) {
@@ -139,82 +221,48 @@ const UserLocationMarker = memo(({userLocation}: { userLocation: [number, number
     );
 });
 
+const readCurrentPosition = () =>
+    new Promise<[number, number] | null>((resolve) => {
+        if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+            resolve(null);
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            (position) => resolve([position.coords.latitude, position.coords.longitude]),
+            () => resolve(null),
+            {enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000},
+        );
+    });
+
 const useUserLocation = () => {
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
 
     useEffect(() => {
-        if (!('geolocation' in navigator)) {
-            return;
-        }
-
         let isActive = true;
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                if (isActive) {
-                    setUserLocation([position.coords.latitude, position.coords.longitude]);
-                }
-            },
-            () => {
-                // Geolocation error is handled by useLocationPermission
-            },
-        );
-
+        // Geolocation errors are surfaced by useLocationPermission.
+        void readCurrentPosition().then((location) => {
+            if (isActive && location) {
+                setUserLocation(location);
+            }
+        });
         return () => {
             isActive = false;
         };
     }, []);
 
-    return userLocation;
+    const requestLocation = useCallback(async () => {
+        const location = await readCurrentPosition();
+        if (location) {
+            setUserLocation(location);
+        }
+        return location;
+    }, []);
+
+    return {userLocation, requestLocation};
 };
 
 type LeafletWithCluster = typeof L & {
     markerClusterGroup?: (options?: Record<string, unknown>) => L.FeatureGroup;
-};
-
-const buildPopupHtml = (point: MapPoint) => {
-    const safeTitle = escapeHtml(point.title);
-    const safeSubtitle = point.subtitle ? `<p class="text-[11px] mb-2 leading-tight opacity-85">${escapeHtml(point.subtitle)}</p>` : '';
-    const safeDescription = point.description ? `<p class="text-[10px] mb-2 opacity-75">${escapeHtml(point.description)}</p>` : '';
-    const safeBadge = point.badge ? `<div class="flex justify-end"><span class="font-bold text-[9px] uppercase text-izmir-700">${escapeHtml(point.badge)}</span></div>` : '';
-    const safeDetailLines = point.detailLines.map((line) => `<div class="text-[10px] opacity-75">${escapeHtml(line)}</div>`).join('');
-    const safeActions = point.actions && point.actions.length > 0 ? `
-        <div class="flex flex-col gap-2 pb-2">
-            ${point.actions.map((action) => {
-                const safeHref = escapeHtml(sanitizeUrl(action.href));
-                const safeLabel = escapeHtml(action.label);
-                const targetAttr = action.external ? 'target="_blank"' : '';
-                const relAttr = action.external ? 'rel="noopener noreferrer"' : '';
-                return `
-                    <a href="${safeHref}" ${targetAttr} ${relAttr} class="flex-1 bg-slate-900 text-white text-center py-2 rounded-xl font-bold text-xs hover:bg-slate-800 transition-colors">
-                        ${safeLabel}
-                    </a>
-                `;
-            }).join('')}
-        </div>
-    ` : '';
-
-    return `
-        <div class="p-1 min-w-[170px] text-inherit">
-            <h3 class="font-bold border-b pb-1 mb-1">${safeTitle}</h3>
-            ${safeSubtitle}
-            ${safeDescription}
-            <div class="flex flex-col gap-1.5">
-                ${safeActions}
-                ${safeDetailLines}
-                ${safeBadge}
-            </div>
-        </div>
-    `;
-};
-
-const createWorkerClusterIcon = (count: number) => {
-    const size = count >= 100 ? 44 : count >= 20 ? 38 : 32;
-    return L.divIcon({
-        className: 'worker-cluster-marker',
-        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#0284c7;color:#ffffff;border:3px solid rgba(56,189,248,0.6);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 6px 16px rgba(2,132,199,0.45);">${count}</div>`,
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size / 2],
-    });
 };
 
 const readMapViewport = (map: L.Map): { bounds: GeoBounds; zoom: number } => {
@@ -298,12 +346,14 @@ const ClusteredMarkers = memo(({
     onMarkerClick,
     onViewportBoundsChange,
     preset,
+    markerColor,
 }: {
     points: MapPoint[];
     selectedPoint: MapPoint | null;
     onMarkerClick: (point: MapPoint) => void;
     onViewportBoundsChange?: (bounds: GeoBounds) => void;
     preset: MapRenderPreset;
+    markerColor: string;
 }) => {
     const map = useMap();
     const useWorkerMode = points.length > preset.workerClusterThreshold;
@@ -314,6 +364,7 @@ const ClusteredMarkers = memo(({
     const workerRequestIdRef = useRef(0);
     const onMarkerClickRef = useRef(onMarkerClick);
     const selectedPointIdRef = useRef<string | null>(selectedPoint?.id ?? null);
+    const markerColorRef = useRef(markerColor);
 
     useEffect(() => {
         onMarkerClickRef.current = onMarkerClick;
@@ -327,6 +378,10 @@ const ClusteredMarkers = memo(({
         const leaflet = L as LeafletWithCluster;
         if (leaflet.markerClusterGroup) {
             return leaflet.markerClusterGroup({
+                iconCreateFunction: (cluster: { getChildCount: () => number }) =>
+                    createClusterIcon(cluster.getChildCount(), markerColorRef.current),
+                showCoverageOnHover: false,
+                spiderfyOnMaxZoom: true,
                 maxClusterRadius: preset.maxClusterRadius,
                 disableClusteringAtZoom: preset.disableClusteringAtZoom,
                 chunkedLoading: preset.chunkedLoading,
@@ -336,6 +391,10 @@ const ClusteredMarkers = memo(({
     });
     const [workerLayer] = useState<L.LayerGroup>(() => L.layerGroup());
     const markersByIdRef = useRef<Map<string, { marker: L.Marker; type: string }>>(new Map());
+
+    useEffect(() => {
+        markerColorRef.current = markerColor;
+    }, [markerColor]);
     const previousSelectedIdRef = useRef<string | null>(null);
 
     const onViewportBoundsChangeRef = useRef(onViewportBoundsChange);
@@ -446,13 +505,16 @@ const ClusteredMarkers = memo(({
 
         visiblePoints.forEach((point) => {
             const isSelected = activeSelectedId === point.id;
-            const icon = getMapIcon(point.type, isSelected);
-            const marker = L.marker([point.latitude, point.longitude], {icon});
-
-            marker.bindPopup(L.popup().setContent(buildPopupHtml(point)));
+            const icon = getMapIcon(point.type, isSelected, markerColor);
+            const marker = L.marker([point.latitude, point.longitude], {
+                icon,
+                title: point.title,
+                alt: point.title,
+                keyboard: true,
+                riseOnHover: true,
+            });
 
             marker.on('click', () => {
-                marker.openPopup();
                 onMarkerClickRef.current(point);
             });
 
@@ -462,7 +524,7 @@ const ClusteredMarkers = memo(({
 
         markersByIdRef.current = markersMap;
         previousSelectedIdRef.current = activeSelectedId;
-    }, [useWorkerMode, visiblePoints, clusterGroup]);
+    }, [useWorkerMode, visiblePoints, clusterGroup, markerColor]);
 
     // Render WebWorker-computed clusters for heavy datasets
     useEffect(() => {
@@ -477,7 +539,9 @@ const ClusteredMarkers = memo(({
         activeWorkerClusters.forEach((bucket) => {
             if (bucket.count > 1) {
                 const clusterMarker = L.marker([bucket.latitude, bucket.longitude], {
-                    icon: createWorkerClusterIcon(bucket.count),
+                    icon: createClusterIcon(bucket.count, markerColor),
+                    title: `${bucket.count} nokta, yakınlaştırmak için seçin`,
+                    keyboard: true,
                 });
                 clusterMarker.on('click', () => {
                     const targetZoom = Math.min(16, map.getZoom() + 2);
@@ -497,11 +561,13 @@ const ClusteredMarkers = memo(({
             const point = bucket.samplePoint;
             const isSelected = activeSelectedId === point.id;
             const marker = L.marker([point.latitude, point.longitude], {
-                icon: getMapIcon(point.type, isSelected),
+                icon: getMapIcon(point.type, isSelected, markerColor),
+                title: point.title,
+                alt: point.title,
+                keyboard: true,
+                riseOnHover: true,
             });
-            marker.bindPopup(L.popup().setContent(buildPopupHtml(point)));
             marker.on('click', () => {
-                marker.openPopup();
                 onMarkerClickRef.current(point);
             });
             markersMap.set(point.id, {marker, type: point.type});
@@ -510,7 +576,7 @@ const ClusteredMarkers = memo(({
 
         markersByIdRef.current = markersMap;
         previousSelectedIdRef.current = activeSelectedId;
-    }, [useWorkerMode, activeWorkerClusters, workerLayer, map, preset]);
+    }, [useWorkerMode, activeWorkerClusters, workerLayer, map, preset, markerColor]);
 
     useEffect(() => {
         const markersMap = markersByIdRef.current;
@@ -520,14 +586,14 @@ const ClusteredMarkers = memo(({
         if (prevId && prevId !== nextId) {
             const prevEntry = markersMap.get(prevId);
             if (prevEntry) {
-                prevEntry.marker.setIcon(getMapIcon(prevEntry.type, false));
+                prevEntry.marker.setIcon(getMapIcon(prevEntry.type, false, markerColorRef.current));
             }
         }
 
         if (nextId) {
             const nextEntry = markersMap.get(nextId);
             if (nextEntry) {
-                nextEntry.marker.setIcon(getMapIcon(nextEntry.type, true));
+                nextEntry.marker.setIcon(getMapIcon(nextEntry.type, true, markerColorRef.current));
             }
         }
 
@@ -548,8 +614,10 @@ export const OpenDataMap = memo(({
     measurement = null,
     routeSummary = null,
     isDarkMode = false,
+    markerColor = DEFAULT_MARKER_COLOR,
+    dataKey,
 }: OpenDataMapProps) => {
-    const userLocation = useUserLocation();
+    const {userLocation, requestLocation} = useUserLocation();
     const [renderPreset] = useState<MapRenderPreset>(() => detectInitialMapRenderPreset());
 
     useEffect(() => {
@@ -562,7 +630,7 @@ export const OpenDataMap = memo(({
     const tileConfig = useMemo(() => getTileLayerConfig(cartoApiKey, isDarkMode), [cartoApiKey, isDarkMode]);
 
     return (
-        <div className="h-full w-full relative z-0 min-h-[100vh]">
+        <div className="h-full w-full relative z-0">
             <MapContainer
                 center={IZMIR_CENTER}
                 zoom={11}
@@ -576,9 +644,13 @@ export const OpenDataMap = memo(({
                     maxZoom={tileConfig.maxZoom}
                 />
                 <MapResizer selectedPoint={selectedPoint} preset={renderPreset}/>
-                {userLocation && <ChangeView center={userLocation}/>}
-                <ZoomControl position="bottomright"/>
-                <LocationButton userLocation={userLocation} preset={renderPreset}/>
+                <FitToDataOnLoad points={points} dataKey={dataKey} preset={renderPreset}/>
+                <MapControls
+                    points={points}
+                    userLocation={userLocation}
+                    onRequestLocation={requestLocation}
+                    preset={renderPreset}
+                />
                 <SpatialOverlays
                     points={points}
                     showHeatmap={showHeatmap}
@@ -593,6 +665,7 @@ export const OpenDataMap = memo(({
                     onMarkerClick={onMarkerClick}
                     onViewportBoundsChange={onViewportBoundsChange}
                     preset={renderPreset}
+                    markerColor={markerColor}
                 />
                 <UserLocationMarker userLocation={userLocation}/>
             </MapContainer>

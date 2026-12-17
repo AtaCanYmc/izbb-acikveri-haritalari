@@ -75,7 +75,7 @@ export const PwaInstallPrompt = ({ isDarkMode }: { isDarkMode: boolean }) => {
     if (!isVisible) return null;
 
     return (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-[9999] animate-in slide-in-from-bottom-5 fade-in duration-300">
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-(--z-system) animate-in slide-in-from-bottom-5 fade-in duration-300">
             <div className={clsx(
                 "p-4 rounded-2xl shadow-xl border flex items-start gap-3.5",
                 isDarkMode 

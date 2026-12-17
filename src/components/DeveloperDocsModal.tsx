@@ -76,7 +76,7 @@ export const DeveloperDocsModal = ({isOpen, onClose, isDarkMode}: DeveloperDocsM
             role="dialog"
             aria-modal="true"
             aria-labelledby="dev-docs-modal-title"
-            className="fixed inset-0 z-[2000] flex items-center justify-center p-4 sm:p-6"
+            className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-4 sm:p-6"
         >
             {/* Backdrop */}
             <div

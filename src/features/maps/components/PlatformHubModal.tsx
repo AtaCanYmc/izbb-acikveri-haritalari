@@ -204,7 +204,7 @@ export const PlatformHubModal = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="platform-hub-title"
-            className="fixed inset-0 z-[2000] flex items-center justify-center p-3 sm:p-6"
+            className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-3 sm:p-6"
         >
             <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={onClose} />
             <div

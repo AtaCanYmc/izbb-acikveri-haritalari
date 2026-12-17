@@ -1,4 +1,5 @@
 import {memo, useEffect, useRef, useState} from 'react';
+import {describeLoadError} from '../utils/loadErrorMessage.ts';
 import {
     Download,
     Code,
@@ -994,7 +995,7 @@ const PointsList = ({
                 <AlertTriangle size={24} className="text-rose-500" />
                 <p className="font-semibold text-slate-700 dark:text-slate-200">Veriler yüklenemedi</p>
                 <p className="text-[11px] max-w-xs">
-                    {errorMessage || 'API servisine şu anda ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.'}
+                    {describeLoadError(errorMessage)}
                 </p>
                 {onReloadData && (
                     <button
@@ -1122,7 +1123,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         <aside
             aria-label="Harita kontrol paneli"
             className={clsx(
-                'fixed md:relative z-[1010] h-full border-r transition-[width,transform] duration-200 ease-out flex flex-col overflow-hidden',
+                'fixed md:relative z-(--z-panel) h-full border-r transition-[width,transform] duration-200 ease-out flex flex-col overflow-hidden',
                 isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200',
                 isSidebarOpen
                     ? 'w-[320px] sm:w-[360px] md:w-[380px] translate-x-0'

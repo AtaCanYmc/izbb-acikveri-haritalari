@@ -74,3 +74,28 @@ test.describe('İzmir Açık Veri Haritaları E2E', () => {
         await expect(listbox.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
     });
 });
+
+test.describe('Map workspace states', () => {
+    test('shows a map-level error with retry when the dataset cannot be loaded', async ({page}) => {
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({status: 503, body: 'unavailable'}));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const mapError = page.getByRole('main').getByRole('alert').filter({hasText: 'Harita verileri yüklenemedi'});
+        await expect(mapError).toBeVisible({timeout: 30_000});
+        await expect(mapError.getByRole('button', {name: 'Tekrar dene'})).toBeVisible();
+    });
+
+    test('renders labelled markers and a grouped map control stack', async ({page}) => {
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockPharmacies),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const controls = page.getByRole('group', {name: 'Harita kontrolleri'});
+        await expect(controls.getByRole('button', {name: 'Yakınlaştır'})).toBeVisible();
+        await expect(controls.getByRole('button', {name: 'Konumuma git'})).toBeVisible();
+        await expect(page.locator('.km-marker[title="Konak Nöbetçi Eczanesi"]')).toBeVisible();
+    });
+});

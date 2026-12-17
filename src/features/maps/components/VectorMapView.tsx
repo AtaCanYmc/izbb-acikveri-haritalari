@@ -193,7 +193,7 @@ export const VectorMapView = memo(({
         <div
             ref={containerRef}
             aria-label="Vektör harita görünümü (MapLibre GL)"
-            className="h-full w-full relative z-0 min-h-[100vh]"
+            className="h-full w-full relative z-0"
         />
     );
 });
