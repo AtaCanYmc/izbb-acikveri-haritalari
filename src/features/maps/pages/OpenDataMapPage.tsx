@@ -1,5 +1,5 @@
 import {Menu, ArrowLeft, ChevronDown, Layers, RefreshCw, FilterX, ExternalLink} from 'lucide-react';
-import {toast, Toaster} from 'react-hot-toast';
+import {toast} from 'react-hot-toast';
 import {lazy, Suspense, useRef, useState, useCallback, useMemo} from 'react';
 import clsx from 'clsx';
 import {HomePage} from '../components/HomePage.tsx';
@@ -9,6 +9,9 @@ import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
 import {NavRail} from '../components/NavRail.tsx';
 import {MapSwitcher} from '../components/MapSwitcher.tsx';
 import {DatasetInfoDialog} from '../components/DatasetInfoDialog.tsx';
+import type {VectorMapSnapshot} from '../components/VectorMapView.tsx';
+import {useMapViewUrl} from '../hooks/useMapViewUrl.ts';
+import {readMapViewFromSearch} from '../utils/mapViewUrl.ts';
 import type {HubTab} from '../components/PlatformHubModal.tsx';
 import {useMapSwitcherShortcut} from '../hooks/useMapSwitcherShortcut.ts';
 import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
@@ -20,7 +23,7 @@ import {addRouteStop, calculateRouteSummary, removeRouteStop} from '../domain/ro
 import type {MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
 import {describeLoadError} from '../utils/loadErrorMessage.ts';
-import {Button, ErrorState} from '../../../components/ui/index.ts';
+import {AppToaster, Button, ErrorState} from '../../../components/ui/index.ts';
 import {buttonClassName} from '../../../components/ui/buttonStyles.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
 
@@ -30,6 +33,11 @@ const OpenDataMap = lazy(() =>
 
 const VectorMapView = lazy(() =>
     import('../components/VectorMapView.tsx').then((module) => ({default: module.VectorMapView})),
+);
+
+// Lazy so the marker glyph table stays out of the main bundle.
+const MapLegend = lazy(() =>
+    import('../components/MapLegend.tsx').then((module) => ({default: module.MapLegend})),
 );
 
 const DownloadModal = lazy(() =>
@@ -242,6 +250,12 @@ export const OpenDataMapPage = ({
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
     const mapDefinition = activeMap;
+    const vectorSnapshotRef = useRef<VectorMapSnapshot | null>(null);
+    const handleViewChange = useMapViewUrl(activeMapId);
+    // The camera a newly mounted map engine opens on: the shared URL view, if any.
+    // Recomputed when the engine or the map changes, because only a fresh mount reads it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const engineInitialView = useMemo(() => readMapViewFromSearch(window.location.search), [mapEngine, activeMapId]);
     const {
         points,
         totalCount,
@@ -378,6 +392,26 @@ export const OpenDataMapPage = ({
         }
 
         const loadingToast = toast.loading('Harita görseli hazırlanıyor...');
+        const fileName = `${mapDefinition.title.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.png`;
+
+        if (mapEngine === 'vector') {
+            try {
+                if (!vectorSnapshotRef.current) {
+                    throw new Error('Vektör harita hazır değil');
+                }
+                const link = document.createElement('a');
+                link.href = await vectorSnapshotRef.current();
+                link.download = fileName;
+                link.click();
+                toast.dismiss(loadingToast);
+                toast.success('Harita görseli indirildi');
+            } catch (error) {
+                console.error('Vektör harita indirme hatası:', error);
+                toast.dismiss(loadingToast);
+                toast.error('Harita indirme hatası oluştu');
+            }
+            return;
+        }
 
         try {
             const leafletContainer = mapContainerRef.current.querySelector('.leaflet-container') as HTMLElement | null;
@@ -411,7 +445,7 @@ export const OpenDataMapPage = ({
 
             const link = document.createElement('a');
             link.href = canvas.toDataURL('image/png');
-            link.download = `${mapDefinition.title.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.png`;
+            link.download = fileName;
             link.click();
 
             toast.dismiss(loadingToast);
@@ -421,7 +455,7 @@ export const OpenDataMapPage = ({
             toast.dismiss(loadingToast);
             toast.error('Harita indirme hatası oluştu');
         }
-    }, [isDarkMode, mapDefinition]);
+    }, [isDarkMode, mapDefinition, mapEngine]);
 
     // Return Home Page if no specific map selected
     if (!mapDefinition) {
@@ -433,7 +467,7 @@ export const OpenDataMapPage = ({
                     keywords="izmir açık veri, izmir harita atlası, nöbetçi eczaneler izmir, otopark doluluk, afet toplanma alanları, wizmirnet, belediye verileri"
                     url="https://izmirharitalari.atacanymc.com.tr/"
                 />
-                <Toaster position="bottom-center" />
+                <AppToaster />
                 <HomePage
                     onOpenMapSwitcher={handleOpenMapSwitcher}
                     onSelectMap={(mapId) => setMapId(mapId)}
@@ -465,7 +499,7 @@ export const OpenDataMapPage = ({
                 category={mapDef.category}
                 mapId={mapDef.id}
             />
-            <Toaster position="bottom-center" />
+            <AppToaster />
 
             {/* Desktop navigation rail (md and up) */}
             <NavRail
@@ -578,6 +612,11 @@ export const OpenDataMapPage = ({
                                 onMarkerClick={handleSelectPoint}
                                 routeSummary={routeSummary}
                                 isDarkMode={isDarkMode}
+                                markerColor={getCategoryConfig(mapDef.category).accentColor}
+                                dataKey={mapDef.id}
+                                initialView={engineInitialView}
+                                onViewChange={handleViewChange}
+                                snapshotRef={vectorSnapshotRef}
                             />
                         ) : (
                             <OpenDataMap
@@ -593,8 +632,26 @@ export const OpenDataMapPage = ({
                                 isDarkMode={isDarkMode}
                                 markerColor={getCategoryConfig(mapDef.category).accentColor}
                                 dataKey={mapDef.id}
+                                initialView={engineInitialView}
+                                onViewChange={handleViewChange}
                             />
                         )}
+                    </Suspense>
+                </div>
+
+                <div className="pointer-events-none absolute bottom-9 right-3 z-(--z-map-controls)">
+                    <Suspense fallback={null}>
+                        <MapLegend
+                            layerTitle={mapDef.title}
+                            color={getCategoryConfig(mapDef.category).accentColor}
+                            glyphType={points[0]?.type}
+                            engine={mapEngine}
+                            showHeatmap={filters.showHeatmap}
+                            nearbyRadiusKm={filters.nearbyOnly && userLocation ? filters.radiusKm : null}
+                            hasUserLocation={Boolean(userLocation)}
+                            hasRoute={routeStops.length >= 2}
+                            hasMeasurement={Boolean(pointMeasurement)}
+                        />
                     </Suspense>
                 </div>
 

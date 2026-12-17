@@ -1,4 +1,4 @@
-import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {MapContainer, Marker, Popup, TileLayer, useMap} from 'react-leaflet';
 import toast from 'react-hot-toast';
 import {LocateFixed, Maximize2, Minus, Plus} from 'lucide-react';
@@ -28,6 +28,7 @@ import {
     type GeoBounds,
 } from '../utils/viewportBounds.ts';
 import type {ClusterWorkerRequest, ClusterWorkerResponse} from '../workers/clusterWorker.ts';
+import type {MapViewState} from '../utils/mapViewUrl.ts';
 
 const IZMIR_CENTER: [number, number] = [38.4237, 27.1428];
 
@@ -46,6 +47,10 @@ interface OpenDataMapProps {
     markerColor?: string;
     /** Identifies the dataset; the camera fits to the data once per key. */
     dataKey?: string;
+    /** Camera to open on (from the URL). When set, the first fit-to-data is skipped. */
+    initialView?: MapViewState | null;
+    /** Called after the camera settles (pan or zoom). */
+    onViewChange?: (view: MapViewState) => void;
 }
 
 /**
@@ -111,9 +116,15 @@ const fitMapToPoints = (map: L.Map, points: MapPoint[], animate: boolean) => {
 };
 
 /** Fits the camera to the dataset once per dataKey, when its first points arrive. */
-const FitToDataOnLoad = memo(({points, dataKey, preset}: { points: MapPoint[]; dataKey?: string; preset: MapRenderPreset }) => {
+const FitToDataOnLoad = memo(({points, dataKey, preset, skipFirstFit = false}: {
+    points: MapPoint[];
+    dataKey?: string;
+    preset: MapRenderPreset;
+    /** The first dataset keeps the camera it opened with (a shared URL view). */
+    skipFirstFit?: boolean;
+}) => {
     const map = useMap();
-    const fittedKeyRef = useRef<string | null>(null);
+    const fittedKeyRef = useRef<string | null>(skipFirstFit ? (dataKey ?? '__default__') : null);
 
     useEffect(() => {
         const key = dataKey ?? '__default__';
@@ -127,6 +138,37 @@ const FitToDataOnLoad = memo(({points, dataKey, preset}: { points: MapPoint[]; d
 
     return null;
 });
+
+/** Reports the camera after each pan or zoom, and stops animations before unmount. */
+const ViewChangeReporter = ({onViewChange}: { onViewChange?: (view: MapViewState) => void }) => {
+    const map = useMap();
+    const onViewChangeRef = useRef(onViewChange);
+
+    useEffect(() => {
+        onViewChangeRef.current = onViewChange;
+    }, [onViewChange]);
+
+    useEffect(() => {
+        const report = () => {
+            const center = map.getCenter();
+            onViewChangeRef.current?.({lat: center.lat, lng: center.lng, zoom: map.getZoom()});
+        };
+        map.on('moveend', report);
+        return () => {
+            map.off('moveend', report);
+        };
+    }, [map]);
+
+    // Layout-effect cleanup runs before MapContainer's own cleanup removes the map.
+    // Stopping a running fly/zoom animation here keeps its next frame from reading
+    // a removed pane (_leaflet_pos error), e.g. when switching to the vector view
+    // right after load.
+    useLayoutEffect(() => () => {
+        map.stop();
+    }, [map]);
+
+    return null;
+};
 
 const CONTROL_BUTTON_CLASS =
     'flex h-10 w-10 items-center justify-center text-fg-muted transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent';
@@ -630,7 +672,11 @@ export const OpenDataMap = memo(({
     isDarkMode = false,
     markerColor = DEFAULT_MARKER_COLOR,
     dataKey,
+    initialView = null,
+    onViewChange,
 }: OpenDataMapProps) => {
+    // Read once: the container's initial camera cannot change after mount.
+    const [openingView] = useState(initialView);
     const {userLocation, requestLocation} = useUserLocation();
     const [renderPreset] = useState<MapRenderPreset>(() => detectInitialMapRenderPreset());
 
@@ -646,8 +692,8 @@ export const OpenDataMap = memo(({
     return (
         <div className="h-full w-full relative z-0">
             <MapContainer
-                center={IZMIR_CENTER}
-                zoom={11}
+                center={openingView ? [openingView.lat, openingView.lng] : IZMIR_CENTER}
+                zoom={openingView?.zoom ?? 11}
                 style={{height: '100%', width: '100%'}}
                 zoomControl={false}
                 preferCanvas={renderPreset.isMobilePreset}
@@ -658,7 +704,8 @@ export const OpenDataMap = memo(({
                     maxZoom={tileConfig.maxZoom}
                 />
                 <MapResizer selectedPoint={selectedPoint} preset={renderPreset}/>
-                <FitToDataOnLoad points={points} dataKey={dataKey} preset={renderPreset}/>
+                <FitToDataOnLoad points={points} dataKey={dataKey} preset={renderPreset} skipFirstFit={Boolean(openingView)}/>
+                <ViewChangeReporter onViewChange={onViewChange}/>
                 <MapControls
                     points={points}
                     userLocation={userLocation}

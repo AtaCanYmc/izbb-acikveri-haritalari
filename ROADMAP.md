@@ -84,7 +84,8 @@ A phased redesign that preserves every route, dataset, API integration and expor
 - [ ] **Phase D follow-up — Panel decomposition:** split `OpenDataSidebar.tsx` into files, a layers popover (heatmap, nearby radius, engine), and desktop feature details inside the panel.
 - [x] **Phase E — Data explorer & dialogs:** dataset information dialog (source, licence, record counts, live/cache, last sync, validation summary, offline copy, export formats); all modals moved to the shared `Dialog`; analysis hub tabs as an accessible tablist.
 - [ ] **Phase E follow-up — Analysis tools as panel views:** show district comparison and route planning inside the side panel instead of a modal.
-- [ ] **Phase F — Map state & vector parity:** optional `lat`/`lng`/`z` URL state, MapLibre selection, clusters, theme switching without a remount and PNG export, themed toasts, and a legend.
+- [x] **Phase F — Map state & vector parity:** `lat`/`lng`/`z` URL state; MapLibre view with category colours, selection highlight, fit to data, cluster zoom, theme switching without a remount and PNG export; themed toasts; a map legend.
+- [ ] **Phase F follow-up — Vector overlays:** heatmap, nearby radius and measurement overlays in the MapLibre view (raster only today).
 
 ---
 
