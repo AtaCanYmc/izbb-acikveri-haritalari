@@ -48,6 +48,19 @@ interface OpenDataMapProps {
     dataKey?: string;
 }
 
+/**
+ * On phones the detail sheet covers the lower half of the map, so the camera
+ * centres a little below the feature to keep it visible in the upper half.
+ */
+const centerAboveBottomSheet = (map: L.Map, latLng: [number, number], zoom: number): L.LatLng => {
+    const target = L.latLng(latLng);
+    if (typeof window === 'undefined' || window.matchMedia?.('(min-width: 768px)').matches !== false) {
+        return target;
+    }
+    const projected = map.project(target, zoom).add([0, map.getSize().y * 0.25]);
+    return map.unproject(projected, zoom);
+};
+
 const MapResizer = memo(({selectedPoint, preset}: { selectedPoint: MapPoint | null; preset: MapRenderPreset }) => {
     const map = useMap();
 
@@ -63,13 +76,14 @@ const MapResizer = memo(({selectedPoint, preset}: { selectedPoint: MapPoint | nu
             return;
         }
 
+        const target = centerAboveBottomSheet(map, [selectedPoint.latitude, selectedPoint.longitude], 15);
         if (preset.animateFlyTo) {
-            map.flyTo([selectedPoint.latitude, selectedPoint.longitude], 15, {
+            map.flyTo(target, 15, {
                 animate: true,
                 duration: preset.flyToDuration,
             });
         } else {
-            map.setView([selectedPoint.latitude, selectedPoint.longitude], 15, {animate: false});
+            map.setView(target, 15, {animate: false});
         }
     }, [map, selectedPoint, preset]);
 

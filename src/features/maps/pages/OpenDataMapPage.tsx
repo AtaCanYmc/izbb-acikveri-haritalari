@@ -565,10 +565,15 @@ export const OpenDataMapPage = ({
 
                 {/* Selected Point Details (Floating card on desktop, bottom sheet on mobile) */}
                 <SelectedPointCard
-                    isDarkMode={isDarkMode}
                     point={selectedPoint}
                     userLocation={userLocation}
                     onClose={handleClearSelectedPoint}
+                    category={mapDef.category}
+                    categoryColor={getCategoryConfig(mapDef.category).accentColor}
+                    sourceLabel={mapDef.sourceLabel}
+                    sourceUrl={mapDef.sourceUrl}
+                    lastUpdatedAt={lastUpdatedAt}
+                    dataSource={dataSource}
                 />
 
                 <LocationPermissionWarning

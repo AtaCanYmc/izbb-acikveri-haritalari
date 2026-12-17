@@ -47,6 +47,7 @@ Leaflet panes render inside a `z-0` map wrapper, so they always stay below this 
 | `Chip` | Filter or toggle pill. Pass `pressed` to expose `aria-pressed` |
 | `Badge` | Small status or category label with tones `neutral`, `accent`, `ok`, `warn`, `danger` |
 | `Dialog` | Modal with a portal, focus trap, focus return, Escape and backdrop close, and scroll lock. Shows as a bottom sheet on small screens |
+| `Sheet` | Non-modal mobile bottom sheet with `peek` / `half` / `full` snap points; drag the handle, tap it, or use Enter / ArrowUp / ArrowDown |
 | `Skeleton` | Loading placeholder lines |
 | `EmptyState` / `ErrorState` | Centred status message (`role="status"` / `role="alert"`) with an optional action |
 

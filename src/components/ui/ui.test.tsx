@@ -78,3 +78,22 @@ describe('ui primitives', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 });
+
+describe('Sheet', () => {
+    it('cycles snap points from the keyboard', async () => {
+        const {Sheet} = await import('./Sheet.tsx');
+        render(<Sheet label="Detaylar" initialSnap="peek"><p>İçerik</p></Sheet>);
+        const region = screen.getByRole('region', {name: 'Detaylar'});
+        const handle = screen.getByRole('button', {name: 'Detayları genişlet'});
+        expect(handle.getAttribute('aria-expanded')).toBe('false');
+
+        fireEvent.keyDown(handle, {key: 'ArrowUp'});
+        expect(region.getAttribute('data-snap')).toBe('half');
+        fireEvent.keyDown(handle, {key: 'ArrowUp'});
+        expect(region.getAttribute('data-snap')).toBe('full');
+        fireEvent.keyDown(handle, {key: 'ArrowDown'});
+        expect(region.getAttribute('data-snap')).toBe('half');
+        fireEvent.click(handle, {detail: 0});
+        expect(region.getAttribute('data-snap')).toBe('full');
+    });
+});

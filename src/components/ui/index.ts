@@ -5,5 +5,6 @@ export {Chip, type ChipProps} from './Chip.tsx';
 export {Dialog, type DialogProps} from './Dialog.tsx';
 export {getFocusableElements} from './focus.ts';
 export {IconButton, type IconButtonProps} from './IconButton.tsx';
+export {Sheet, type SheetProps, type SheetSnap} from './Sheet.tsx';
 export {Skeleton, type SkeletonProps} from './Skeleton.tsx';
 export {EmptyState, ErrorState, type EmptyStateProps} from './StatusMessage.tsx';
