@@ -261,6 +261,77 @@ test.describe('Map state and legend', () => {
     });
 });
 
+/** Pixels close to the user-position blue (#2563eb) in a screenshot of the element. */
+const countUserDotPixels = async (page: import('@playwright/test').Page, element: import('@playwright/test').Locator) => {
+    const png = (await element.screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (Math.abs(pixels[i] - 37) < 25 && Math.abs(pixels[i + 1] - 99) < 25 && Math.abs(pixels[i + 2] - 235) < 25) count += 1;
+        }
+        return count;
+    }, png);
+};
+
+test.describe('Vector overlays', () => {
+    test.use({geolocation: {latitude: 38.4237, longitude: 27.1428}, permissions: ['geolocation']});
+
+    test('draws heatmap, nearby radius and the user position without layer errors', async ({page}) => {
+        const problems: string[] = [];
+        page.on('pageerror', (error) => problems.push(error.message));
+        page.on('console', (message) => {
+            if ((message.type() === 'error' || message.type() === 'warning') && /katman|\blayer\b|\bsource\b/i.test(message.text())) {
+                problems.push(message.text());
+            }
+        });
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockPharmacies),
+        }));
+        await page.route('**/tiles.openfreemap.org/styles/**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({version: 8, sources: {}, layers: [{id: 'bg', type: 'background', paint: {'background-color': '#dde3ea'}}]}),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler&heat=1&nearby=1&radius=5');
+        const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
+        await sidebar.getByRole('button', {name: 'Raster'}).click();
+        const vector = page.getByRole('region', {name: 'Vektör harita görünümü (MapLibre GL)'});
+        await expect(vector.locator('canvas')).toBeVisible();
+
+        const legend = page.getByRole('list', {name: 'Harita göstergesi'});
+        await expect(legend).toContainText('Yoğunluk');
+        await expect(legend).toContainText('Yakınımda: 5 km');
+        await expect(legend).toContainText('Konumunuz');
+
+        // The shared control stack drives the MapLibre camera.
+        await expect(page).toHaveURL(/z=/);
+        const zoomBefore = Number(new URL(page.url()).searchParams.get('z'));
+        await page.getByRole('group', {name: 'Harita kontrolleri'}).getByRole('button', {name: 'Yakınlaştır'}).click();
+        await expect.poll(() => Number(new URL(page.url()).searchParams.get('z'))).toBeGreaterThan(zoomBefore);
+
+        // The user position is drawn on the GL canvas, and drawn again after a style swap.
+        await page.getByRole('group', {name: 'Harita kontrolleri'}).getByRole('button', {name: 'Konumuma git'}).click();
+        await page.waitForTimeout(1200);
+        expect(await countUserDotPixels(page, vector)).toBeGreaterThan(40);
+        await page.getByRole('navigation', {name: 'Uygulama gezinmesi'}).getByRole('button', {name: /temaya geç/}).click();
+        await page.waitForTimeout(1200);
+        expect(await countUserDotPixels(page, vector)).toBeGreaterThan(40);
+        expect(problems).toEqual([]);
+    });
+});
+
 test('switching to the vector view right after load raises no page error', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));

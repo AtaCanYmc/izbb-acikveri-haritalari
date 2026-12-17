@@ -1,7 +1,6 @@
 import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {MapContainer, Marker, Popup, TileLayer, useMap} from 'react-leaflet';
 import toast from 'react-hot-toast';
-import {LocateFixed, Maximize2, Minus, Plus} from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
@@ -29,6 +28,8 @@ import {
 } from '../utils/viewportBounds.ts';
 import type {ClusterWorkerRequest, ClusterWorkerResponse} from '../workers/clusterWorker.ts';
 import type {MapViewState} from '../utils/mapViewUrl.ts';
+import {useUserLocation} from '../hooks/useUserLocation.ts';
+import {LOCATE_ERROR_TOAST, MapControlStack} from './MapControlStack.tsx';
 
 const IZMIR_CENTER: [number, number] = [38.4237, 27.1428];
 
@@ -170,9 +171,6 @@ const ViewChangeReporter = ({onViewChange}: { onViewChange?: (view: MapViewState
     return null;
 };
 
-const CONTROL_BUTTON_CLASS =
-    'flex h-10 w-10 items-center justify-center text-fg-muted transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent';
-
 /** Single grouped control stack on the map's right edge: zoom, locate, fit to data. */
 const MapControls = memo(({
     points,
@@ -217,53 +215,26 @@ const MapControls = memo(({
         if (location) {
             flyTo(location);
         } else {
-            toast.error('Konumunuz alınamadı. Tarayıcı konum iznini kontrol edin.', {id: 'locate-error'});
+            toast.error(LOCATE_ERROR_TOAST.message, {id: LOCATE_ERROR_TOAST.id});
         }
     };
 
     return (
         <div className="leaflet-top leaflet-right">
-            <div
+            <MapControlStack
                 ref={containerRef}
-                className="leaflet-control !mr-3 !mt-[72px] md:!mt-3 flex flex-col overflow-hidden rounded-card border border-line bg-surface-raised shadow-e2 divide-y divide-line"
-                role="group"
-                aria-label="Harita kontrolleri"
-            >
-                <button type="button" className={CONTROL_BUTTON_CLASS} onClick={() => map.zoomIn()} aria-label="Yakınlaştır" title="Yakınlaştır">
-                    <Plus size={18} aria-hidden="true"/>
-                </button>
-                <button type="button" className={CONTROL_BUTTON_CLASS} onClick={() => map.zoomOut()} aria-label="Uzaklaştır" title="Uzaklaştır">
-                    <Minus size={18} aria-hidden="true"/>
-                </button>
-                <button
-                    type="button"
-                    className={CONTROL_BUTTON_CLASS}
-                    onClick={() => fitMapToPoints(map, points, preset.animateFlyTo)}
-                    disabled={points.length === 0}
-                    aria-label="Tüm noktaları göster"
-                    title="Tüm noktaları göster"
-                >
-                    <Maximize2 size={16} aria-hidden="true"/>
-                </button>
-                <button
-                    type="button"
-                    className={CONTROL_BUTTON_CLASS}
-                    onClick={() => void handleLocate()}
-                    aria-label="Konumuma git"
-                    title="Konumuma git"
-                    aria-busy={isLocating}
-                >
-                    <LocateFixed size={17} aria-hidden="true" className={clsxLocate(userLocation, isLocating)}/>
-                </button>
-            </div>
+                className="leaflet-control !mr-3 !mt-[72px] md:!mt-3"
+                onZoomIn={() => map.zoomIn()}
+                onZoomOut={() => map.zoomOut()}
+                onFitAll={() => fitMapToPoints(map, points, preset.animateFlyTo)}
+                onLocate={() => void handleLocate()}
+                canFit={points.length > 0}
+                hasLocation={Boolean(userLocation)}
+                isLocating={isLocating}
+            />
         </div>
     );
 });
-
-const clsxLocate = (userLocation: [number, number] | null, isLocating: boolean) => {
-    if (isLocating) return 'animate-pulse text-accent-fg';
-    return userLocation ? 'text-accent-fg' : '';
-};
 
 const UserLocationMarker = memo(({userLocation}: { userLocation: [number, number] | null }) => {
     if (!userLocation) {
@@ -276,46 +247,6 @@ const UserLocationMarker = memo(({userLocation}: { userLocation: [number, number
         </Marker>
     );
 });
-
-const readCurrentPosition = () =>
-    new Promise<[number, number] | null>((resolve) => {
-        if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-            resolve(null);
-            return;
-        }
-        navigator.geolocation.getCurrentPosition(
-            (position) => resolve([position.coords.latitude, position.coords.longitude]),
-            () => resolve(null),
-            {enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000},
-        );
-    });
-
-const useUserLocation = () => {
-    const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
-
-    useEffect(() => {
-        let isActive = true;
-        // Geolocation errors are surfaced by useLocationPermission.
-        void readCurrentPosition().then((location) => {
-            if (isActive && location) {
-                setUserLocation(location);
-            }
-        });
-        return () => {
-            isActive = false;
-        };
-    }, []);
-
-    const requestLocation = useCallback(async () => {
-        const location = await readCurrentPosition();
-        if (location) {
-            setUserLocation(location);
-        }
-        return location;
-    }, []);
-
-    return {userLocation, requestLocation};
-};
 
 type LeafletWithCluster = typeof L & {
     markerClusterGroup?: (options?: Record<string, unknown>) => L.FeatureGroup;
@@ -677,14 +608,8 @@ export const OpenDataMap = memo(({
 }: OpenDataMapProps) => {
     // Read once: the container's initial camera cannot change after mount.
     const [openingView] = useState(initialView);
-    const {userLocation, requestLocation} = useUserLocation();
+    const {userLocation, requestLocation} = useUserLocation(onUserLocationChange);
     const [renderPreset] = useState<MapRenderPreset>(() => detectInitialMapRenderPreset());
-
-    useEffect(() => {
-        if (userLocation && onUserLocationChange) {
-            onUserLocationChange(userLocation);
-        }
-    }, [userLocation, onUserLocationChange]);
 
     const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY;
     const tileConfig = useMemo(() => getTileLayerConfig(cartoApiKey, isDarkMode), [cartoApiKey, isDarkMode]);

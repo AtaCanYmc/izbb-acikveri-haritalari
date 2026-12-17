@@ -70,6 +70,8 @@ Every modal (download, CKAN catalogue, API docs, analysis hub, dataset informati
 - **Legend.** [`MapLegend.tsx`](../src/features/maps/components/MapLegend.tsx) sits bottom-right, open by default from `md` up. It lists only what is drawn: the layer, selection and clusters, plus the user location, nearby radius, heatmap, route and measurement when they are on. Swatch colours mirror the overlay styles in `mapEngine.ts`; change both together.
 - **Notifications.** Use `toast` from `react-hot-toast`; [`AppToaster`](../src/components/ui/AppToaster.tsx) styles it with tokens, so toasts follow the light, dark and high-contrast themes.
 - **Vector view.** `VectorMapView` is created once; a theme change swaps the style (`setStyle(..., {diff: false})`) and re-adds the data layers on `style.load`. MapLibre's worker is set explicitly with `setWorkerUrl` from a `?url` import, because the bundled module cannot find it on its own.
+- **Overlays in both engines.** Heatmap, nearby radius, measurement, route and user position are `GeoJSONLayerSpec`s from `mapEngine.ts`. Leaflet draws them in `leafletMapEngine.ts`; MapLibre draws them in `mapLibreMapEngine.ts` (GL `heatmap`, a geodesic `fill` + `line` for metre circles, a `symbol` label on measured lines) below the data layers, except specs with `aboveData`. Add an overlay to the spec builders, not to one view.
+- **Map controls.** [`MapControlStack.tsx`](../src/features/maps/components/MapControlStack.tsx) is the zoom / fit / locate group in both views; geolocation comes from [`useUserLocation.ts`](../src/features/maps/hooks/useUserLocation.ts).
 
 ## Map markers
 
