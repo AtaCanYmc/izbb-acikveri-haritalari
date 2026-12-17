@@ -6,6 +6,7 @@ import {HomePage} from '../components/HomePage.tsx';
 import {DeveloperDocsModal} from '../../../components/DeveloperDocsModal.tsx';
 import {LocationPermissionWarning} from '../components/LocationPermissionWarning.tsx';
 import {OpenDataSidebar, type PanelView} from '../components/OpenDataSidebar.tsx';
+import {LayersControl} from '../components/LayersControl.tsx';
 import {NavRail} from '../components/NavRail.tsx';
 import {MapSwitcher} from '../components/MapSwitcher.tsx';
 import {DatasetInfoDialog} from '../components/DatasetInfoDialog.tsx';
@@ -248,6 +249,7 @@ export const OpenDataMapPage = ({
     const [platformHubTab, setPlatformHubTab] = useState<HubTab>('health');
     const [routeStops, setRouteStops] = useState<MapPoint[]>([]);
     const [panelView, setPanelView] = useState<PanelView>('list');
+    const [isLayersOpen, setIsLayersOpen] = useState(false);
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
     const mapDefinition = activeMap;
@@ -340,9 +342,6 @@ export const OpenDataMapPage = ({
         setIsPlatformHubOpen(false);
     }, []);
 
-    const handleToggleMapEngine = useCallback(() => {
-        setMapEngine((prev) => (prev === 'raster' ? 'vector' : 'raster'));
-    }, []);
 
     const handleToggleRouteStop = useCallback((point: MapPoint) => {
         setRouteStops((prev) =>
@@ -570,8 +569,6 @@ export const OpenDataMapPage = ({
                 onSetMeasureTarget={setMeasureTargetPoint}
                 onOpenCkanDiscovery={handleOpenCkanDiscovery}
                 onOpenPlatformHub={handleOpenPlatformHub}
-                mapEngine={mapEngine}
-                onToggleMapEngine={handleToggleMapEngine}
                 routeStopIds={routeStopIds}
                 onToggleRouteStop={handleToggleRouteStop}
                 panelView={panelView}
@@ -663,7 +660,24 @@ export const OpenDataMapPage = ({
                     </Suspense>
                 </div>
 
-                <div className="pointer-events-none absolute bottom-9 right-3 z-(--z-map-controls)">
+                {/* While the layers popover is open, lift the map key above other map notices. */}
+                <div
+                    className={clsx(
+                        'pointer-events-none absolute bottom-9 right-3 flex flex-col items-end gap-2',
+                        isLayersOpen ? 'z-[calc(var(--z-popover)+1)]' : 'z-(--z-map-controls)',
+                    )}
+                >
+                    <LayersControl
+                        onOpenChange={setIsLayersOpen}
+                        mapEngine={mapEngine}
+                        onSetMapEngine={setMapEngine}
+                        showHeatmap={filters.showHeatmap}
+                        onToggleHeatmap={(showHeatmap) => updateFilters({showHeatmap})}
+                        nearbyOnly={filters.nearbyOnly}
+                        radiusKm={filters.radiusKm}
+                        hasUserLocation={Boolean(userLocation)}
+                        onUpdateNearby={updateFilters}
+                    />
                     <Suspense fallback={null}>
                         <MapLegend
                             layerTitle={mapDef.title}
