@@ -104,6 +104,20 @@ npm run build
 
 Every pull request must pass all four checks in GitHub Actions CI prior to merge.
 
+Playwright end-to-end tests run in CI against the production build (`npm run build && npm run test:e2e`).
+
+---
+
+## UI Guidelines
+
+New or changed UI follows the design system in [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md):
+
+- Style with semantic token utilities (`bg-surface`, `text-fg`, `border-line`, `shadow-e2`, `rounded-card`) instead of `isDarkMode ? … : …` ternaries.
+- Reuse the primitives in `src/components/ui/` (`Button`, `IconButton`, `Chip`, `Badge`, `Dialog`, `EmptyState`, `ErrorState`). Every icon-only control needs an accessible label.
+- Use the z-index scale (`z-(--z-dialog)` and similar), not raw numbers.
+- Keep text at 12 px or larger and respect `prefers-reduced-motion`.
+- When a new dataset introduces a new `MapPoint.type`, add a glyph for it in `src/components/map/markerGlyphs.ts`.
+
 ---
 
 ## Pull Request Checklist

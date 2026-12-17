@@ -1,0 +1,70 @@
+# Design System ("Körfez")
+
+This is the UI foundation for **İzmir Açık Veri Haritaları**: a quiet, map-first workspace. Surfaces are neutral, a single gulf-blue accent handles interaction, and colour is kept for data. Category hues appear only on markers, legends and category tags.
+
+All tokens live in [`src/index.css`](../src/index.css) and are exposed as Tailwind CSS v4 utilities. Components use one class (`bg-surface`, `text-fg`), and that class works in the light, dark and high-contrast themes. There is no `tailwind.config.js`: Tailwind v4 reads `@theme` from CSS.
+
+## Tokens
+
+| Group | Utilities | Notes |
+| --- | --- | --- |
+| Surfaces | `bg-canvas`, `bg-surface`, `bg-surface-2`, `bg-surface-raised`, `bg-overlay` | `surface-raised` is for floating map chrome (96% opaque) |
+| Text | `text-fg`, `text-fg-muted`, `text-fg-subtle` | Muted text keeps ≥ 4.5:1 contrast on its surface |
+| Lines | `border-line`, `border-line-strong`, `divide-line` | 1 px borders only |
+| Accent | `bg-accent`, `hover:bg-accent-hover`, `bg-accent-soft`, `text-accent-fg`, `text-on-accent` | Light-mode accent is `#0369a1`, so white text passes WCAG AA |
+| Status | `text-ok` / `bg-ok-soft`, `text-warn` / `bg-warn-soft`, `text-danger` / `bg-danger-soft` | Freshness badges, toasts, errors |
+| Selection | `--select` (`#f59e0b`) | One selected style for markers and list items |
+| Elevation | `shadow-e1` (cards), `shadow-e2` (floating controls), `shadow-e3` (sheets, dialogs) | Dark mode leans on borders more than shadow |
+| Radius | `rounded-control` 6 px, `rounded-card` 10 px, `rounded-panel` 14 px, `rounded-full` | Three sizes plus pills |
+| Motion | `duration-(--dur-fast)` 120 ms, `--dur-base` 200 ms, `--dur-slow` 300 ms, `ease-standard` | Collapsed to ~0 under `prefers-reduced-motion: reduce` |
+| Typography | `font-sans` = Inter Variable (self-hosted, `public/fonts/`, SIL OFL) | Scale 12 / 13 / 14 / 16 / 20 / 24 px; use `font-mono` only for coordinates and code |
+
+### Stacking (z-index)
+
+Use the scale with Tailwind's variable syntax, for example `z-(--z-dialog)`. Do not add raw numbers.
+
+| Token | Value | Used by |
+| --- | --- | --- |
+| `--z-map-overlay` | 300 | Map loading, error and empty overlays |
+| `--z-map-controls` | 400 | Floating map header and buttons |
+| `--z-panel-backdrop` | 450 | Mobile drawer backdrop, detail card |
+| `--z-panel` | 500 | Sidebar / panel |
+| `--z-sheet` | 600 | Bottom sheets |
+| `--z-popover` | 650 | Map-level warnings and popovers |
+| `--z-header` | 700 | App header |
+| `--z-dialog` | 900 | Modal dialogs |
+| `--z-toast` | 1000 | Network / PWA status |
+| `--z-system` | 1100 | PWA install prompt |
+
+Leaflet panes render inside a `z-0` map wrapper, so they always stay below this scale.
+
+## Components (`src/components/ui/`)
+
+| Component | Purpose |
+| --- | --- |
+| `Button` / `buttonClassName` | Primary, secondary, ghost and danger actions in `sm` and `md`. Use `buttonClassName` to style links |
+| `IconButton` | Icon-only button. `label` is required and becomes the accessible name and tooltip |
+| `Chip` | Filter or toggle pill. Pass `pressed` to expose `aria-pressed` |
+| `Badge` | Small status or category label with tones `neutral`, `accent`, `ok`, `warn`, `danger` |
+| `Dialog` | Modal with a portal, focus trap, focus return, Escape and backdrop close, and scroll lock. Shows as a bottom sheet on small screens |
+| `Skeleton` | Loading placeholder lines |
+| `EmptyState` / `ErrorState` | Centred status message (`role="status"` / `role="alert"`) with an optional action |
+
+## Map markers
+
+[`src/components/map/mapIcons.tsx`](../src/components/map/mapIcons.tsx) draws markers as Leaflet `divIcon`s:
+
+- The pin colour is the map category's `accentColor` from `categoryMeta.ts`. The glyph comes from `MapPoint.type` via [`markerGlyphs.ts`](../src/components/map/markerGlyphs.ts), which uses lucide path data. Unknown types fall back to a map-pin glyph.
+- The selected state is drawn inline (larger pin with an amber outline). No marker image is loaded from the network.
+- Icons are cached per type, colour and selected state. The icon box matches the visible pin, so the hit area and keyboard focus ring are accurate.
+- Clusters (`createClusterIcon`) use a surface-coloured bubble with a category-coloured ring.
+
+To give a new dataset its own glyph, add its `type` key to `MARKER_GLYPHS`, using the path data of a lucide icon.
+
+## Rules for new UI code
+
+1. Style with tokens (`bg-surface`, `text-fg-muted`, `border-line`) rather than `isDarkMode ? … : …` ternaries or `dark:` pairs. Older components are being migrated phase by phase.
+2. Reuse `src/components/ui/` before building a new control. Every icon-only control needs an accessible name.
+3. Keep text at 12 px or larger, and keep touch targets at 40 px or larger (44 px on primary mobile controls).
+4. Use one transition duration token. Never add infinite animations, apart from loading indicators and the user-location pulse.
+5. Never invent data. Show only fields that exist on `MapPoint` or the map definition.

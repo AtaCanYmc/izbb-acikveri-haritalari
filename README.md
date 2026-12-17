@@ -60,12 +60,15 @@ Uygulama, belediye açık veri servislerinden çekilen ham veriyi normalize eder
 .
 ├── .github/workflows/          # CI (quality), GitHub Pages deploy, release-please, auto-merge
 ├── docs/images/                # README görselleri, ekran görüntüleri ve logo
-├── public/                     # Statik varlıklar (CNAME, sitemap.xml, robots.txt, llms.txt, SVG)
+├── docs/DESIGN_SYSTEM.md       # Tasarım sistemi: token'lar, UI bileşenleri, işaretçi kuralları
+├── public/                     # Statik varlıklar (CNAME, sitemap.xml, robots.txt, llms.txt, SVG, fonts/ Inter)
 └── src/
-    ├── components/             # Ortak bileşenler (SEOMetadata, PwaInstallPrompt, DeveloperDocsModal, footer, mapIcons)
+    ├── components/             # Ortak bileşenler (SEOMetadata, PwaInstallPrompt, DeveloperDocsModal, footer)
+    │   ├── map/                # mapIcons (kategori renkli işaretçiler, küme ikonları), markerGlyphs
+    │   └── ui/                 # Tasarım sistemi bileşenleri (Button, IconButton, Chip, Badge, Dialog, Skeleton, Empty/ErrorState)
     ├── features/maps/
     │   ├── components/         # HomePage, OpenDataMap, OpenDataSidebar, SelectedPointCard, DownloadModal
-    │   ├── config/             # mapRegistry.ts (36 katman tanımı)
+    │   ├── config/             # mapRegistry.ts (42 katman tanımı)
     │   ├── hooks/              # useOpenDataMapPage, useLocationPermission, useMapQueryParam
     │   ├── pages/              # OpenDataMapPage.tsx
     │   ├── data/               # Data Layer barrel (API, Zod, adapters, loaders, CKAN, transit, dataHealth, cache)
@@ -73,7 +76,7 @@ Uygulama, belediye açık veri servislerinden çekilen ham veriyi normalize eder
     │   ├── engines/            # Ortak MapEngine sözleşmesi (mapEngine, leafletMapEngine, mapLibreMapEngine)
     │   ├── services/           # izmirOpenDataClient, mapDataSchemas, mapDataAdapter, mapDataLoaders, ckanDiscovery, realtimeTransit, dataHealth
     │   ├── types/              # mapData.ts
-    │   └── utils/              # categoryMeta, filterUtils, geospatial, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
+    │   └── utils/              # categoryMeta, filterUtils, geospatial, loadErrorMessage, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
     └── utils/                  # assetUtils.ts, dateUtils.ts, security.ts
 ```
 
@@ -116,9 +119,10 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 
 ## Teknik Özellikler
 
-- **İşaretçi Gruplama:** Yoğun koordinat kümelerinde `leaflet.markercluster` ile istemci taraflı performans optimizasyonu.
+- **Kategori Renkli İşaretçiler ve Gruplama:** Her veri türü için kategori renginde, tür simgeli işaretçiler (42 katmanın tamamı); seçili nokta için satır içi vurgu (ağdan görsel yüklenmez), klavye odağı ve erişilebilir başlıklar. Yoğun kümelerde `leaflet.markercluster` ve 2.000+ noktada WebWorker kümeleme.
+- **Harita Kontrolleri ve Durumları:** Sağ kenarda tek kontrol grubu (yakınlaştır/uzaklaştır, tüm noktaları göster, konumuma git); harita ilk yüklemede veri kapsamına sığdırılır. Yükleniyor, hata (tekrar dene + kaynak bağlantısı) ve filtre sonucu boş durumları doğrudan harita üzerinde gösterilir.
 - **Dinamik Karo Katmanı:** Açık ve koyu tema geçişine duyarlı CARTO raster karo entegrasyonu.
-- **Kullanıcı Konumu:** Tarayıcı Geolocation API üzerinden anlık koordinat tespiti ve yarıçap odaklaması.
+- **Kullanıcı Konumu:** Tarayıcı Geolocation API üzerinden koordinat tespiti; harita kullanıcı istediğinde konuma gider, izin yoksa bildirim gösterilir.
 - **Gelişmiş Filtreleme ve URL Paylaşımı:** İlçe, mahalle, kategori/rozet ve harita görünüm alanına göre eş zamanlı çoklu filtreleme, anlık sonuç sayısı (`aria-live="polite"`) ve tek tıkla kopyalanabilir URL filtre durumu.
 - **Coğrafi Analiz ve Yakınımdaki Hizmetler:** Ayarlanabilir yarıçapta (`1–25 km`) mesafe sıralamalı yakınımdaki hizmetler, etkileşimli Canvas ısı haritası, ilçe bazlı yoğunluk dağılımı ve iki nokta arası mesafe ölçümü.
 - **CKAN Veri Kataloğu Keşfi:** `izmir-open-data-js` v2.4.0 CKAN API entegrasyonu ile İzmir Açık Veri Portalı veri setlerini uygulama içinden arama.
@@ -129,6 +133,7 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Platform Merkezi (v2.0+):** Canlı **Veri Sağlığı Paneli** (geçerli kayıt oranı, elenen/hatalı koordinat, eskime süresi), TÜİK ilçe nüfus verileriyle **İlçe Karşılaştırma**, nearest-neighbor optimizasyonlu **Çoklu Rota Planlayıcı**, **Açık Veri Analiz Merkezi**, **Canlı ESHOT & BİSİM** akışları ve kalıcı **Afet Çevrimdışı Paketi**.
 - **Ortak `MapEngine` Mimarisi (Leaflet & MapLibre GL):** Standart haritalar için **Leaflet 1.9** (WebWorker destekli) ve yüksek yoğunluklu vektör karo görünümleri için isteğe bağlı (`React.lazy`) **MapLibre GL**, ortak `MapEngine` (`addLayer`, `removeLayer`, `setView`, `fitBounds`) arayüzü üzerinden yönetilir.
 - **Tek Kaynak Katman Yönetimi:** `mapRegistry.ts` üzerinden türetilen `TOTAL_MAP_COUNT` (42 katman) ve `TOTAL_CATEGORY_COUNT` değerleri arayüz, SEO meta etiketleri, `index.html` ve PWA manifestinde tek kaynaktan beslenir.
+- **Tasarım Sistemi:** Tailwind CSS v4 `@theme` üzerinde açık, koyu ve yüksek kontrast temalarında çalışan anlamsal token'lar (yüzey, metin, vurgu, durum, gölge, köşe, hareket, z-index), `prefers-reduced-motion` desteği ve yeniden kullanılabilir erişilebilir UI bileşenleri. Ayrıntılar: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 - **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme, ayarlanabilir TTL `1/6/24 saat`, çevrimiçi/çevrimdışı durum çubuğu ve Service Worker güncelleme bildirimi).
 
 ---
@@ -137,7 +142,7 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 
 - **Çekirdek:** React 19, TypeScript 5.9, Vite 7
 - **Harita Kütüphaneleri:** Leaflet 1.9, React-Leaflet 5, Leaflet MarkerCluster 1.5, MapLibre GL (isteğe bağlı vektör motoru)
-- **Stil ve Arayüz:** Tailwind CSS v4, Lucide React
+- **Stil ve Arayüz:** Tailwind CSS v4 (CSS `@theme` token'ları), Lucide React, Inter Variable (yerel barındırılan yazı tipi)
 - **Veri Sağlayıcı ve Doğrulama:** `izmir-open-data-js` v2.4.0, Zod
 - **Test ve Tip Kontrolü:** Vitest 5.1 (`@vitest/coverage-v8`), Testing Library, Playwright E2E, ESLint 9, TypeScript `tsc`, Lighthouse CI
 
