@@ -1,10 +1,17 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import type {MapPoint} from '../types/mapData.ts';
 import {
+    clearEmergencyOfflinePack,
+    DEFAULT_CACHE_TTL_MS,
+    getConfiguredCacheTtlMs,
     getFrequentMapIds,
+    listCachedMapSummaries,
     readCachedMapEntry,
     readCachedMapPoints,
+    readEmergencyOfflinePack,
     recordMapView,
+    saveEmergencyOfflinePack,
+    setConfiguredCacheTtlMs,
     writeCachedMapPoints,
 } from './offlineCache.ts';
 
@@ -90,5 +97,28 @@ describe('offlineCache', () => {
             writeCachedMapPoints(`map-${i}`, samplePoints);
         }
         expect(readCachedMapPoints('map-8')).toEqual(samplePoints);
+        expect(listCachedMapSummaries().length).toBeLessThanOrEqual(8);
+    });
+
+    it('persists configurable cache TTL and clamps invalid values', () => {
+        expect(getConfiguredCacheTtlMs()).toBe(DEFAULT_CACHE_TTL_MS);
+        expect(setConfiguredCacheTtlMs(3_600_000)).toBe(3_600_000);
+        expect(getConfiguredCacheTtlMs()).toBe(3_600_000);
+        // Invalid values fall back to default TTL
+        expect(setConfiguredCacheTtlMs(-100)).toBe(DEFAULT_CACHE_TTL_MS);
+    });
+
+    it('saves, reads, clears Emergency Offline Pack and protects it from LRU eviction', () => {
+        saveEmergencyOfflinePack(samplePoints, samplePoints);
+        for (let i = 0; i < 12; i++) {
+            writeCachedMapPoints(`evict-${i}`, samplePoints);
+        }
+        const pack = readEmergencyOfflinePack();
+        expect(pack).not.toBeNull();
+        expect(pack?.assemblyPoints).toEqual(samplePoints);
+        expect(pack?.fireStations).toEqual(samplePoints);
+
+        clearEmergencyOfflinePack();
+        expect(readEmergencyOfflinePack()).toBeNull();
     });
 });

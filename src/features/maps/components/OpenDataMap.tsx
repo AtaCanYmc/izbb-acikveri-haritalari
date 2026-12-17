@@ -7,6 +7,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import 'leaflet.markercluster';
 import {getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
 import type {MapPoint} from '../types/mapData.ts';
+import type {MultiStopRouteSummary} from '../domain/routePlanner.ts';
 import {computeHeatmapCells, type PointDistanceMeasurement} from '../utils/geospatial.ts';
 import {detectInitialMapRenderPreset, type MapRenderPreset} from '../utils/mapPerformance.ts';
 import {getTileLayerConfig} from '../utils/mapTileConfig.ts';
@@ -33,6 +34,7 @@ interface OpenDataMapProps {
     showHeatmap?: boolean;
     nearbyRadiusKm?: number | null;
     measurement?: PointDistanceMeasurement | null;
+    routeSummary?: MultiStopRouteSummary | null;
     isDarkMode?: boolean;
 }
 
@@ -227,12 +229,14 @@ const SpatialOverlays = memo(({
     userLocation,
     nearbyRadiusKm,
     measurement,
+    routeSummary,
 }: {
     points: MapPoint[];
     showHeatmap: boolean;
     userLocation: [number, number] | null;
     nearbyRadiusKm: number | null;
     measurement: PointDistanceMeasurement | null;
+    routeSummary: MultiStopRouteSummary | null;
 }) => {
     const map = useMap();
     const [zoom, setZoom] = useState(() => map.getZoom());
@@ -287,7 +291,17 @@ const SpatialOverlays = memo(({
                 .bindTooltip(measurement.formattedDistance, {permanent: true, direction: 'center'})
                 .addTo(overlayGroup);
         }
-    }, [overlayGroup, points, showHeatmap, zoom, userLocation, nearbyRadiusKm, measurement]);
+
+        if (routeSummary && routeSummary.polyline.length >= 2) {
+            L.polyline(routeSummary.polyline, {
+                color: '#6d28d9',
+                weight: 4,
+                opacity: 0.9,
+            })
+                .bindTooltip(`Rota: ${routeSummary.formattedTotalDistance}`, {sticky: true})
+                .addTo(overlayGroup);
+        }
+    }, [overlayGroup, points, showHeatmap, zoom, userLocation, nearbyRadiusKm, measurement, routeSummary]);
 
     return null;
 });
@@ -546,6 +560,7 @@ export const OpenDataMap = memo(({
     showHeatmap = false,
     nearbyRadiusKm = null,
     measurement = null,
+    routeSummary = null,
     isDarkMode = false,
 }: OpenDataMapProps) => {
     const userLocation = useUserLocation();
@@ -584,6 +599,7 @@ export const OpenDataMap = memo(({
                     userLocation={userLocation}
                     nearbyRadiusKm={nearbyRadiusKm}
                     measurement={measurement}
+                    routeSummary={routeSummary}
                 />
                 <ClusteredMarkers
                     points={points}

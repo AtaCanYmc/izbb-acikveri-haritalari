@@ -20,6 +20,9 @@ import {
     Ruler,
     Database,
     MapPin,
+    Compass,
+    Layers,
+    Route,
 } from 'lucide-react';
 import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
@@ -84,6 +87,11 @@ interface OpenDataSidebarProps {
     onSelectPoint: (point: MapPoint) => void;
     onSetMeasureTarget?: (point: MapPoint | null) => void;
     onOpenCkanDiscovery?: () => void;
+    onOpenPlatformHub?: () => void;
+    mapEngine?: 'raster' | 'vector';
+    onToggleMapEngine?: () => void;
+    routeStopIds?: Set<string>;
+    onToggleRouteStop?: (point: MapPoint) => void;
     onBackToHome?: () => void;
     onCloseSidebar?: () => void;
     loading: boolean;
@@ -438,6 +446,10 @@ const FilterAndSpatialToolbar = memo(({
     onResetFilters,
     onCopyShareableUrl,
     onOpenCkanDiscovery,
+    onOpenPlatformHub,
+    mapEngine,
+    onToggleMapEngine,
+    routeStopCount,
     onClearMeasurement,
     isDarkMode,
 }: {
@@ -451,6 +463,10 @@ const FilterAndSpatialToolbar = memo(({
     onResetFilters?: () => void;
     onCopyShareableUrl?: () => void;
     onOpenCkanDiscovery?: () => void;
+    onOpenPlatformHub?: () => void;
+    mapEngine?: 'raster' | 'vector';
+    onToggleMapEngine?: () => void;
+    routeStopCount?: number;
     onClearMeasurement?: () => void;
     isDarkMode: boolean;
 }) => {
@@ -544,6 +560,29 @@ const FilterAndSpatialToolbar = memo(({
                     >
                         <Database size={11} />
                         <span>CKAN</span>
+                    </button>
+                )}
+                {onOpenPlatformHub && (
+                    <button
+                        type="button"
+                        onClick={onOpenPlatformHub}
+                        className={chipClass(Boolean(routeStopCount && routeStopCount > 0))}
+                        title="İlçe Karşılaştırma, Çoklu Rota, Analiz & Canlı Ulaşım"
+                    >
+                        <Compass size={11} />
+                        <span>Platform{routeStopCount ? ` (${routeStopCount})` : ''}</span>
+                    </button>
+                )}
+                {onToggleMapEngine && (
+                    <button
+                        type="button"
+                        onClick={onToggleMapEngine}
+                        aria-pressed={mapEngine === 'vector'}
+                        className={chipClass(mapEngine === 'vector')}
+                        title="Raster (Leaflet) ve Vektör (MapLibre GL) harita motoru arasında geçiş yap"
+                    >
+                        <Layers size={11} />
+                        <span>{mapEngine === 'vector' ? 'Vektör' : 'Raster'}</span>
                     </button>
                 )}
                 {onCopyShareableUrl && (
@@ -724,8 +763,10 @@ const PointCard = memo(({
     distanceKm,
     canMeasure,
     isMeasureTarget,
+    isInRoute,
     onSelectPoint,
     onSetMeasureTarget,
+    onToggleRouteStop,
     onFocus,
     isDarkMode,
     itemRef,
@@ -737,8 +778,10 @@ const PointCard = memo(({
     distanceKm?: number;
     canMeasure?: boolean;
     isMeasureTarget?: boolean;
+    isInRoute?: boolean;
     onSelectPoint: (point: MapPoint) => void;
     onSetMeasureTarget?: (point: MapPoint | null) => void;
+    onToggleRouteStop?: (point: MapPoint) => void;
     onFocus: () => void;
     isDarkMode: boolean;
     itemRef: (node: HTMLDivElement | null) => void;
@@ -810,6 +853,23 @@ const PointCard = memo(({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                    {onToggleRouteStop && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleRouteStop(point);
+                            }}
+                            className={clsx(
+                                'inline-flex items-center gap-0.5 font-semibold hover:underline',
+                                isInRoute ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'
+                            )}
+                            title="Çoklu nokta rotasına ekle/çıkar"
+                        >
+                            <Route size={10} />
+                            <span>{isInRoute ? 'Rotada' : '+ Rota'}</span>
+                        </button>
+                    )}
                     {canMeasure && !isSelected && onSetMeasureTarget && (
                         <button
                             type="button"
@@ -845,8 +905,10 @@ const PointsList = ({
     distancesById,
     selectedPoint,
     measureTargetPoint,
+    routeStopIds,
     onSelectPoint,
     onSetMeasureTarget,
+    onToggleRouteStop,
     onCloseSidebar,
     loading,
     isDarkMode,
@@ -861,8 +923,10 @@ const PointsList = ({
     | 'distancesById'
     | 'selectedPoint'
     | 'measureTargetPoint'
+    | 'routeStopIds'
     | 'onSelectPoint'
     | 'onSetMeasureTarget'
+    | 'onToggleRouteStop'
     | 'onCloseSidebar'
     | 'loading'
     | 'isDarkMode'
@@ -993,8 +1057,10 @@ const PointsList = ({
                         distanceKm={distancesById?.get(point.id)}
                         canMeasure={Boolean(selectedPoint)}
                         isMeasureTarget={measureTargetPoint?.id === point.id}
+                        isInRoute={routeStopIds?.has(point.id) ?? false}
                         onSelectPoint={onSelectPoint}
                         onSetMeasureTarget={onSetMeasureTarget}
+                        onToggleRouteStop={onToggleRouteStop}
                         onFocus={() => setFocusedIndex(index)}
                         isDarkMode={isDarkMode}
                         itemRef={(node) => {
@@ -1031,6 +1097,11 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         onSelectPoint,
         onSetMeasureTarget,
         onOpenCkanDiscovery,
+        onOpenPlatformHub,
+        mapEngine,
+        onToggleMapEngine,
+        routeStopIds,
+        onToggleRouteStop,
         onBackToHome,
         onCloseSidebar,
         loading,
@@ -1093,6 +1164,10 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                         onResetFilters={onResetFilters}
                         onCopyShareableUrl={onCopyShareableUrl}
                         onOpenCkanDiscovery={onOpenCkanDiscovery}
+                        onOpenPlatformHub={onOpenPlatformHub}
+                        mapEngine={mapEngine}
+                        onToggleMapEngine={onToggleMapEngine}
+                        routeStopCount={routeStopIds?.size ?? 0}
                         onClearMeasurement={() => onSetMeasureTarget?.(null)}
                         isDarkMode={isDarkMode}
                     />
@@ -1104,8 +1179,10 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                     distancesById={distancesById}
                     selectedPoint={selectedPoint}
                     measureTargetPoint={measureTargetPoint}
+                    routeStopIds={routeStopIds}
                     onSelectPoint={onSelectPoint}
                     onSetMeasureTarget={onSetMeasureTarget}
+                    onToggleRouteStop={onToggleRouteStop}
                     onCloseSidebar={onCloseSidebar}
                     loading={loading}
                     isDarkMode={isDarkMode}

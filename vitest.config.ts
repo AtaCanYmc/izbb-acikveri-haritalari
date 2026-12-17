@@ -12,7 +12,12 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
       reportsDirectory: './coverage',
-      include: ['src/features/maps/services/**/*.ts', 'src/features/maps/utils/**/*.ts', 'src/utils/**/*.ts'],
+      include: [
+        'src/features/maps/domain/**/*.ts',
+        'src/features/maps/services/**/*.ts',
+        'src/features/maps/utils/**/*.ts',
+        'src/utils/**/*.ts',
+      ],
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/workers/**'],
     },
   },

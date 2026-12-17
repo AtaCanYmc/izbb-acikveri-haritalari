@@ -76,9 +76,11 @@ flowchart TD
     │   ├── config/             # mapRegistry.ts (36 katman tanımı)
     │   ├── hooks/              # useOpenDataMapPage, useLocationPermission, useMapQueryParam
     │   ├── pages/              # OpenDataMapPage.tsx
-    │   ├── services/           # izmirOpenDataClient.ts, mapDataSchemas.ts, mapDataAdapter.ts, mapDataLoaders.ts
+    │   ├── data/               # Data Layer barrel (API, Zod, adapters, loaders, CKAN, transit, cache)
+    │   ├── domain/             # Business Layer barrel (filters, geospatial, districtComparison, routePlanner)
+    │   ├── services/           # izmirOpenDataClient, mapDataSchemas, mapDataAdapter, mapDataLoaders, ckanDiscovery, realtimeTransit
     │   ├── types/              # mapData.ts
-    │   └── utils/              # categoryMeta, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
+    │   └── utils/              # categoryMeta, filterUtils, geospatial, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
     └── utils/                  # assetUtils.ts, dateUtils.ts, security.ts
 ```
 
@@ -131,14 +133,16 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Veri Güvenilirliği ve GeoJSON Katmanı:** `izmir-open-data-js` v2.4.0 (`toGeoJSON`, `extractCoordinates`) ve Zod çalışma zamanı doğrulaması, `(0, 0)`/hatalı koordinat temizliği, mükerrer nokta ayıklama ve timeout/retry mekanizması.
 - **Veri Güncelliği ve Atıf:** Her haritada canlı/önbellek/çevrimdışı kaynak göstergesi, son güncelleme zamanı, manuel yenileme ve veri seti bazlı **CC BY 4.0** kaynak bağlantısı.
 - **Performans ve Mobil Optimizasyon:** İsteğe bağlı (`React.lazy`) harita ve dışa aktarım yüklemesi, WebWorker kümeleme ve mobil cihazlar için hafifletilmiş harita render ön ayarı.
-- **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme stratejisi) ile çevrimdışı önbellekleme ve mobil cihazlara doğrudan kurulabilirlik.
+- **Platform Merkezi (v2.0):** TÜİK ilçe nüfus verileriyle **İlçe Karşılaştırma**, nearest-neighbor optimizasyonlu **Çoklu Rota Planlayıcı**, **Açık Veri Analiz Merkezi**, **Canlı ESHOT & BİSİM** akışları ve kalıcı **Afet Çevrimdışı Paketi**.
+- **Vektör Harita Desteği:** İsteğe bağlı (`React.lazy`) **MapLibre GL** vektör karo motoru ile Raster/Vektör geçişi.
+- **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme, ayarlanabilir TTL `1/6/24 saat`, çevrimiçi/çevrimdışı durum çubuğu ve Service Worker güncelleme bildirimi).
 
 ---
 
 ## Teknoloji Yığını
 
 - **Çekirdek:** React 19, TypeScript 5.9, Vite 7
-- **Harita Kütüphaneleri:** Leaflet 1.9, React-Leaflet 5, Leaflet MarkerCluster 1.5
+- **Harita Kütüphaneleri:** Leaflet 1.9, React-Leaflet 5, Leaflet MarkerCluster 1.5, MapLibre GL (isteğe bağlı vektör motoru)
 - **Stil ve Arayüz:** Tailwind CSS v4, Lucide React
 - **Veri Sağlayıcı ve Doğrulama:** `izmir-open-data-js` v2.4.0, Zod
 - **Test ve Tip Kontrolü:** Vitest 5.1 (`@vitest/coverage-v8`), Testing Library, Playwright E2E, ESLint 9, TypeScript `tsc`, Lighthouse CI

@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {OpenDataMapPage} from "./features/maps/pages/OpenDataMapPage.tsx";
 import {PwaInstallPrompt} from "./components/PwaInstallPrompt.tsx";
+import {NetworkAndPwaStatus} from "./components/NetworkAndPwaStatus.tsx";
 
 function App() {
     const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -64,6 +65,7 @@ function App() {
                 isHighContrast={isHighContrast}
                 onToggleHighContrast={toggleHighContrast}
             />
+            <NetworkAndPwaStatus isDarkMode={isDarkMode} />
             <PwaInstallPrompt isDarkMode={isDarkMode} />
         </>
     );

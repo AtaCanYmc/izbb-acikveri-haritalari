@@ -94,32 +94,32 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### Enhanced PWA & Offline Resilience (P2)
 
-- [ ] Persist last successful API responses with configurable cache TTL and clear stale-while-revalidate messaging.
-- [ ] Add an explicit online/offline status indicator and a Service Worker update prompt.
-- [ ] Package earthquake and emergency gathering zones as dedicated offline data packs.
+- [x] Persist last successful API responses with configurable cache TTL and clear stale-while-revalidate messaging.
+- [x] Add an explicit online/offline status indicator and a Service Worker update prompt.
+- [x] Package earthquake and emergency gathering zones as dedicated offline data packs.
 
 ### Security & Governance Hardening (P2)
 
-- [ ] Add automated `npm audit` checks to CI and evaluate Content Security Policy (CSP) and security headers.
-- [ ] Audit all external links and exports for consistent safe-navigation attributes (`noopener`, `noreferrer`).
+- [x] Add automated `npm audit` checks to CI and evaluate Content Security Policy (CSP) and security headers.
+- [x] Audit all external links and exports for consistent safe-navigation attributes (`noopener`, `noreferrer`).
 
 ---
 
 ## Long-Term Vision: v2.0.0 — Izmir Open Data Platform
 
-Transition from a collection of 36 standalone maps into an integrated **Interactive Civic GIS & Urban Analytics Platform**:
+Transition from a collection of standalone maps into an integrated **Interactive Civic GIS & Urban Analytics Platform**:
 
 ### Platform Modules (P2)
 
-- [ ] **District Comparison Dashboard:** Compare Izmir districts by facility counts, service diversity, and per-capita ratios (integrating open population datasets).
-- [ ] **Multi-Stop Route Planner:** Allow users to select multiple points of interest and build custom civic or sightseeing itineraries.
-- [ ] **Open Data Analytics Center:** Pair map layers with charts, summary statistics, dataset freshness catalogs, and bulk download tools.
-- [ ] **Real-Time Municipal Transit Feeds:** Integrate live ESHOT bus arrival times and BISIM bike rental availability.
+- [x] **District Comparison Dashboard:** Compare Izmir districts by facility counts, service diversity, and per-capita ratios (integrating open population datasets).
+- [x] **Multi-Stop Route Planner:** Allow users to select multiple points of interest and build custom civic or sightseeing itineraries.
+- [x] **Open Data Analytics Center:** Pair map layers with charts, summary statistics, dataset freshness catalogs, and bulk download tools.
+- [x] **Real-Time Municipal Transit Feeds:** Integrate live ESHOT bus arrival times and BISIM bike rental availability.
 
 ### Architecture & Rendering Evolution (P2)
 
-- [ ] Migrate to vector tiles via MapLibre GL for client-side styled map rendering.
-- [ ] Enforce a modular three-layer architecture — **Data Layer** (API, cleaning, validation, caching), **Business Layer** (filtering, spatial analysis, routing), and **Presentation Layer** (map, charts, UI) — so new datasets plug in without modifying core components.
+- [x] Migrate to vector tiles via MapLibre GL for client-side styled map rendering.
+- [x] Enforce a modular three-layer architecture — **Data Layer** (API, cleaning, validation, caching), **Business Layer** (filtering, spatial analysis, routing), and **Presentation Layer** (map, charts, UI) — so new datasets plug in without modifying core components.
 
 ---
 

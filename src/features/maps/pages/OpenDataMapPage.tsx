@@ -1,6 +1,6 @@
 import {ChevronLeft, Menu, ArrowLeft, Layers} from 'lucide-react';
 import {toast, Toaster} from 'react-hot-toast';
-import {lazy, Suspense, useRef, useState, useCallback} from 'react';
+import {lazy, Suspense, useRef, useState, useCallback, useMemo} from 'react';
 import clsx from 'clsx';
 import {HomePage} from '../components/HomePage.tsx';
 import {DeveloperDocsModal} from '../../../components/DeveloperDocsModal.tsx';
@@ -10,11 +10,16 @@ import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
 import {SEOMetadata} from '../../../components/SEOMetadata.tsx';
 import {useMapQueryParam} from '../hooks/useMapQueryParam.ts';
 import {useOpenDataMapPage} from '../hooks/useOpenDataMapPage.ts';
+import {addRouteStop, calculateRouteSummary, removeRouteStop} from '../domain/routePlanner.ts';
 import type {MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
 
 const OpenDataMap = lazy(() =>
     import('../components/OpenDataMap.tsx').then((module) => ({default: module.OpenDataMap})),
+);
+
+const VectorMapView = lazy(() =>
+    import('../components/VectorMapView.tsx').then((module) => ({default: module.VectorMapView})),
 );
 
 const DownloadModal = lazy(() =>
@@ -23,6 +28,10 @@ const DownloadModal = lazy(() =>
 
 const CkanDiscoveryModal = lazy(() =>
     import('../components/CkanDiscoveryModal.tsx').then((module) => ({default: module.CkanDiscoveryModal})),
+);
+
+const PlatformHubModal = lazy(() =>
+    import('../components/PlatformHubModal.tsx').then((module) => ({default: module.PlatformHubModal})),
 );
 
 const DesktopSidebarToggleButton = ({
@@ -149,6 +158,9 @@ export const OpenDataMapPage = ({
     const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
     const [isDeveloperDocsOpen, setIsDeveloperDocsOpen] = useState(false);
     const [isCkanDiscoveryOpen, setIsCkanDiscoveryOpen] = useState(false);
+    const [isPlatformHubOpen, setIsPlatformHubOpen] = useState(false);
+    const [mapEngine, setMapEngine] = useState<'raster' | 'vector'>('raster');
+    const [routeStops, setRouteStops] = useState<MapPoint[]>([]);
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
     const mapDefinition = activeMap;
@@ -191,6 +203,30 @@ export const OpenDataMapPage = ({
     const handleCloseCkanDiscovery = useCallback(() => {
         setIsCkanDiscoveryOpen(false);
     }, []);
+
+    const handleOpenPlatformHub = useCallback(() => {
+        setIsPlatformHubOpen(true);
+    }, []);
+
+    const handleClosePlatformHub = useCallback(() => {
+        setIsPlatformHubOpen(false);
+    }, []);
+
+    const handleToggleMapEngine = useCallback(() => {
+        setMapEngine((prev) => (prev === 'raster' ? 'vector' : 'raster'));
+    }, []);
+
+    const handleToggleRouteStop = useCallback((point: MapPoint) => {
+        setRouteStops((prev) =>
+            prev.some((s) => s.id === point.id) ? removeRouteStop(prev, point.id) : addRouteStop(prev, point),
+        );
+    }, []);
+
+    const routeStopIds = useMemo(() => new Set(routeStops.map((s) => s.id)), [routeStops]);
+    const routeSummary = useMemo(
+        () => (routeStops.length >= 2 ? calculateRouteSummary(routeStops) : null),
+        [routeStops],
+    );
 
     const handleSelectPoint = useCallback((point: MapPoint) => {
         setSelectedPoint(point);
@@ -361,6 +397,11 @@ export const OpenDataMapPage = ({
                 onSelectPoint={handleSelectPoint}
                 onSetMeasureTarget={setMeasureTargetPoint}
                 onOpenCkanDiscovery={handleOpenCkanDiscovery}
+                onOpenPlatformHub={handleOpenPlatformHub}
+                mapEngine={mapEngine}
+                onToggleMapEngine={handleToggleMapEngine}
+                routeStopIds={routeStopIds}
+                onToggleRouteStop={handleToggleRouteStop}
                 onBackToHome={handleBackToHome}
                 onCloseSidebar={handleCloseSidebar}
                 loading={loading}
@@ -396,17 +437,28 @@ export const OpenDataMapPage = ({
                 <LoadingOverlay isVisible={loading} isDarkMode={isDarkMode} />
                 <div ref={mapContainerRef} className="absolute inset-0 h-full w-full">
                     <Suspense fallback={<LoadingOverlay isVisible={true} isDarkMode={isDarkMode} />}>
-                        <OpenDataMap
-                            points={points}
-                            selectedPoint={selectedPoint}
-                            onMarkerClick={handleSelectPoint}
-                            onUserLocationChange={setUserLocation}
-                            onViewportBoundsChange={setViewportBounds}
-                            showHeatmap={filters.showHeatmap}
-                            nearbyRadiusKm={filters.nearbyOnly ? filters.radiusKm : null}
-                            measurement={pointMeasurement}
-                            isDarkMode={isDarkMode}
-                        />
+                        {mapEngine === 'vector' ? (
+                            <VectorMapView
+                                points={points}
+                                selectedPoint={selectedPoint}
+                                onMarkerClick={handleSelectPoint}
+                                routeSummary={routeSummary}
+                                isDarkMode={isDarkMode}
+                            />
+                        ) : (
+                            <OpenDataMap
+                                points={points}
+                                selectedPoint={selectedPoint}
+                                onMarkerClick={handleSelectPoint}
+                                onUserLocationChange={setUserLocation}
+                                onViewportBoundsChange={setViewportBounds}
+                                showHeatmap={filters.showHeatmap}
+                                nearbyRadiusKm={filters.nearbyOnly ? filters.radiusKm : null}
+                                measurement={pointMeasurement}
+                                routeSummary={routeSummary}
+                                isDarkMode={isDarkMode}
+                            />
+                        )}
                     </Suspense>
                 </div>
 
@@ -451,6 +503,21 @@ export const OpenDataMapPage = ({
                     <CkanDiscoveryModal
                         isOpen={isCkanDiscoveryOpen}
                         onClose={handleCloseCkanDiscovery}
+                        isDarkMode={isDarkMode}
+                    />
+                </Suspense>
+            )}
+
+            {isPlatformHubOpen && (
+                <Suspense fallback={null}>
+                    <PlatformHubModal
+                        isOpen={isPlatformHubOpen}
+                        onClose={handleClosePlatformHub}
+                        mapDefinition={mapDef}
+                        points={points}
+                        routeStops={routeStops}
+                        onUpdateRouteStops={setRouteStops}
+                        userLocation={userLocation}
                         isDarkMode={isDarkMode}
                     />
                 </Suspense>
