@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import {HomePage} from '../components/HomePage.tsx';
 import {DeveloperDocsModal} from '../../../components/DeveloperDocsModal.tsx';
 import {LocationPermissionWarning} from '../components/LocationPermissionWarning.tsx';
-import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
+import {OpenDataSidebar, type PanelView} from '../components/OpenDataSidebar.tsx';
 import {NavRail} from '../components/NavRail.tsx';
 import {MapSwitcher} from '../components/MapSwitcher.tsx';
 import {DatasetInfoDialog} from '../components/DatasetInfoDialog.tsx';
@@ -245,8 +245,9 @@ export const OpenDataMapPage = ({
     const [mapEngine, setMapEngine] = useState<'raster' | 'vector'>('raster');
     const [isMapSwitcherOpen, setIsMapSwitcherOpen] = useState(false);
     const [isDatasetInfoOpen, setIsDatasetInfoOpen] = useState(false);
-    const [platformHubTab, setPlatformHubTab] = useState<HubTab>('districts');
+    const [platformHubTab, setPlatformHubTab] = useState<HubTab>('health');
     const [routeStops, setRouteStops] = useState<MapPoint[]>([]);
+    const [panelView, setPanelView] = useState<PanelView>('list');
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
     const mapDefinition = activeMap;
@@ -307,9 +308,19 @@ export const OpenDataMapPage = ({
     }, []);
 
     const handleOpenPlatformHub = useCallback(() => {
-        setPlatformHubTab('districts');
+        setPlatformHubTab('health');
         setIsPlatformHubOpen(true);
     }, []);
+
+    /** Shows an analysis tool in the side panel, opening the panel if needed. */
+    const handleChangePanelView = useCallback((view: PanelView) => {
+        setPanelView(view);
+        if (view !== 'list') {
+            setIsSidebarOpen(true);
+        }
+    }, [setIsSidebarOpen]);
+    const handleOpenDistrictComparison = useCallback(() => handleChangePanelView('districts'), [handleChangePanelView]);
+    const handleOpenRoutePlanner = useCallback(() => handleChangePanelView('route'), [handleChangePanelView]);
 
     const handleOpenDatasetInfo = useCallback(() => {
         setIsDatasetInfoOpen(true);
@@ -509,6 +520,9 @@ export const OpenDataMapPage = ({
                 onOpenMapSwitcher={handleOpenMapSwitcher}
                 onOpenCkanDiscovery={handleOpenCkanDiscovery}
                 onOpenPlatformHub={handleOpenPlatformHub}
+                onOpenDistrictComparison={handleOpenDistrictComparison}
+                onOpenRoutePlanner={handleOpenRoutePlanner}
+                activePanelView={isSidebarOpen ? panelView : 'list'}
                 onOpenDatasetInfo={handleOpenDatasetInfo}
                 onDownload={handleOpenDownloadModal}
                 onOpenDeveloperDocs={handleOpenDeveloperDocs}
@@ -560,6 +574,11 @@ export const OpenDataMapPage = ({
                 onToggleMapEngine={handleToggleMapEngine}
                 routeStopIds={routeStopIds}
                 onToggleRouteStop={handleToggleRouteStop}
+                panelView={panelView}
+                onChangePanelView={handleChangePanelView}
+                routeStops={routeStops}
+                onUpdateRouteStops={setRouteStops}
+                userLocation={userLocation}
                 onBackToHome={handleBackToHome}
                 onCloseSidebar={handleCloseSidebar}
                 loading={loading}
@@ -737,8 +756,6 @@ export const OpenDataMapPage = ({
                         onClose={handleClosePlatformHub}
                         mapDefinition={mapDef}
                         points={points}
-                        routeStops={routeStops}
-                        onUpdateRouteStops={setRouteStops}
                         userLocation={userLocation}
                         isDarkMode={isDarkMode}
                     />

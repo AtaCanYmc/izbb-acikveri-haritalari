@@ -83,7 +83,7 @@ A phased redesign that preserves every route, dataset, API integration and expor
 - [x] **Phase D — App shell:** desktop navigation rail, searchable map switcher (Ctrl/Cmd+K), recently viewed maps, sidebar header and toolbar on design tokens, and a lighter home hero.
 - [ ] **Phase D follow-up — Panel decomposition:** split `OpenDataSidebar.tsx` into files, a layers popover (heatmap, nearby radius, engine), and desktop feature details inside the panel.
 - [x] **Phase E — Data explorer & dialogs:** dataset information dialog (source, licence, record counts, live/cache, last sync, validation summary, offline copy, export formats); all modals moved to the shared `Dialog`; analysis hub tabs as an accessible tablist.
-- [ ] **Phase E follow-up — Analysis tools as panel views:** show district comparison and route planning inside the side panel instead of a modal.
+- [x] **Phase E follow-up — Analysis tools as panel views:** district comparison and the route planner open inside the side panel (rail items, a "Rota" chip, and a link from the district density list), loaded on first use; the platform hub dialog keeps data health, offline tools and live transit.
 - [x] **Phase F — Map state & vector parity:** `lat`/`lng`/`z` URL state; MapLibre view with category colours, selection highlight, fit to data, cluster zoom, theme switching without a remount and PNG export; themed toasts; a map legend.
 - [x] **Phase F follow-up — Vector overlays:** the MapLibre view draws the heatmap (native GL heatmap), the nearby radius (geodesic polygon), distance measurement with its label, the route and the user's position; it shares the raster view's zoom / fit / locate controls, reads geolocation itself and reports the viewport for list sync.
 

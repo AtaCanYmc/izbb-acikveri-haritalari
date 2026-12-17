@@ -1,28 +1,15 @@
 import {useId, useMemo, useState, type KeyboardEvent, type ReactNode} from 'react';
 import {
     Activity,
-    BarChart3,
     Bus,
     Download,
-    ExternalLink,
     HardDriveDownload,
-    Navigation,
-    Route,
     ShieldAlert,
-    Sparkles,
-    Trash2,
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
 import {mapRegistry, TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import type {MapDefinition, MapPoint} from '../types/mapData.ts';
-import {buildDistrictComparison} from '../domain/districtComparison.ts';
-import {
-    calculateRouteSummary,
-    moveRouteStop,
-    optimizeRouteOrder,
-    removeRouteStop,
-} from '../domain/routePlanner.ts';
 import {
     computePlatformHealthSummary,
     formatStalenessAge,
@@ -46,10 +33,10 @@ import {
     type EshotApproachingBus,
     type EshotNearbyStop,
 } from '../services/realtimeTransit.ts';
-import {sanitizeUrl} from '../../../utils/security.ts';
 import {Dialog} from '../../../components/ui/index.ts';
 
-export type HubTab = 'health' | 'districts' | 'route' | 'analytics' | 'transit';
+/** District comparison and route planning live in the side panel (PanelView). */
+export type HubTab = 'health' | 'analytics' | 'transit';
 
 interface PlatformHubModalProps {
     isOpen: boolean;
@@ -57,8 +44,6 @@ interface PlatformHubModalProps {
     onClose: () => void;
     mapDefinition: MapDefinition;
     points: MapPoint[];
-    routeStops: MapPoint[];
-    onUpdateRouteStops: (stops: MapPoint[]) => void;
     userLocation: [number, number] | null;
     /** Kept for API compatibility; colours come from design tokens. */
     isDarkMode?: boolean;
@@ -66,16 +51,13 @@ interface PlatformHubModalProps {
 
 export const PlatformHubModal = ({
     isOpen,
-    initialTab = 'districts',
+    initialTab = 'health',
     onClose,
     mapDefinition,
     points,
-    routeStops,
-    onUpdateRouteStops,
     userLocation,
 }: PlatformHubModalProps) => {
     const [activeTab, setActiveTab] = useState<HubTab>(initialTab);
-    const [districtSort, setDistrictSort] = useState<'count' | 'perCapita'>('count');
     const [ttlHours, setTtlHours] = useState<number>(() => Math.round(getConfiguredCacheTtlMs() / 3_600_000));
     const [emergencyPack, setEmergencyPack] = useState<EmergencyOfflinePack | null>(() => readEmergencyOfflinePack());
     const [savingPack, setSavingPack] = useState(false);
@@ -89,12 +71,6 @@ export const PlatformHubModal = ({
 
     const tabIdPrefix = useId();
 
-    const districtRows = useMemo(
-        () => buildDistrictComparison(points, districtSort),
-        [points, districtSort],
-    );
-
-    const routeSummary = useMemo(() => calculateRouteSummary(routeStops), [routeStops]);
     const cachedSummaries = isOpen ? listCachedMapSummaries() : [];
     const healthSummary = isOpen ? computePlatformHealthSummary(TOTAL_MAP_COUNT) : null;
     const mapTitleById = useMemo(
@@ -184,8 +160,6 @@ export const PlatformHubModal = ({
 
     const tabs: Array<{id: HubTab; label: string; icon: ReactNode}> = [
         {id: 'health', label: 'Veri Sağlığı', icon: <Activity size={14}/>},
-        {id: 'districts', label: 'İlçe Karşılaştırma', icon: <BarChart3 size={14}/>},
-        {id: 'route', label: `Rota (${routeStops.length})`, icon: <Route size={14}/>},
         {id: 'analytics', label: 'Analiz & Çevrimdışı', icon: <HardDriveDownload size={14}/>},
         {id: 'transit', label: 'Canlı Ulaşım', icon: <Bus size={14}/>},
     ];
@@ -337,177 +311,6 @@ export const PlatformHubModal = ({
                                         </tbody>
                                     </table>
                                 </div>
-                            )}
-                        </div>
-                    )}
-
-                    {activeTab === 'districts' && (
-                        <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-[11px] opacity-80">
-                                    TÜİK ilçe nüfus verileriyle tesis sayısı, mahalle kapsamı ve 100 bin kişi başına oran karşılaştırması.
-                                </p>
-                                <div className="inline-flex rounded-lg border border-line overflow-hidden text-[11px]">
-                                    <button
-                                        type="button"
-                                        onClick={() => setDistrictSort('count')}
-                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'count' ? 'bg-accent text-on-accent' : '')}
-                                    >
-                                        Tesis Sayısı
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setDistrictSort('perCapita')}
-                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'perCapita' ? 'bg-accent text-on-accent' : '')}
-                                    >
-                                        100K Kişi Oranı
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="overflow-x-auto rounded-card border border-line">
-                                <table className="w-full text-left border-collapse text-[11px]">
-                                    <thead className="bg-surface-2 text-fg-muted">
-                                        <tr>
-                                            <th className="p-2.5">İlçe</th>
-                                            <th className="p-2.5 text-right">Tesis</th>
-                                            <th className="p-2.5 text-right">Pay (%)</th>
-                                            <th className="p-2.5 text-right">Nüfus</th>
-                                            <th className="p-2.5 text-right">100K Kişiye</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-line">
-                                        {districtRows.map((row) => (
-                                            <tr key={row.district}>
-                                                <td className="p-2.5 font-semibold">{row.district}</td>
-                                                <td className="p-2.5 text-right font-mono">{row.facilityCount}</td>
-                                                <td className="p-2.5 text-right font-mono">{row.sharePercent}%</td>
-                                                <td className="p-2.5 text-right font-mono">
-                                                    {row.population ? row.population.toLocaleString('tr-TR') : '—'}
-                                                </td>
-                                                <td className="p-2.5 text-right font-mono text-accent-fg font-semibold">
-                                                    {row.per100kResidents !== null ? row.per100kResidents : '—'}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
-
-                    {activeTab === 'route' && (
-                        <div className="space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-[11px] opacity-80">
-                                    Yan panelden durak ekleyerek çoklu nokta gezi/hizmet rotası oluşturun ve sıralamayı optimize edin.
-                                </p>
-                                <div className="flex items-center gap-2">
-                                    {routeStops.length >= 3 && (
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                onUpdateRouteStops(
-                                                    optimizeRouteOrder(
-                                                        routeStops,
-                                                        userLocation ? {latitude: userLocation[0], longitude: userLocation[1]} : null,
-                                                    ),
-                                                )
-                                            }
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold"
-                                        >
-                                            <Sparkles size={12} />
-                                            <span>Sırayı Optimize Et</span>
-                                        </button>
-                                    )}
-                                    {routeStops.length > 0 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => onUpdateRouteStops([])}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-semibold"
-                                        >
-                                            <Trash2 size={12} />
-                                            <span>Temizle</span>
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            {routeStops.length === 0 ? (
-                                <div className="p-6 text-center rounded-card border border-dashed border-line-strong opacity-75">
-                                    Henüz rota durağı eklenmedi. Liste kartlarındaki <strong>+ Rota</strong> düğmesiyle durak ekleyebilirsiniz.
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        <div className="p-3 rounded-card border border-line">
-                                            <div className="text-[10px] opacity-70">Toplam Mesafe</div>
-                                            <div className="text-sm font-bold font-mono">{routeSummary.formattedTotalDistance}</div>
-                                        </div>
-                                        <div className="p-3 rounded-card border border-line">
-                                            <div className="text-[10px] opacity-70">Tahmini Araç</div>
-                                            <div className="text-sm font-bold font-mono">{routeSummary.estimatedDriveMinutes} dk</div>
-                                        </div>
-                                        <div className="p-3 rounded-card border border-line">
-                                            <div className="text-[10px] opacity-70">Tahmini Yürüyüş</div>
-                                            <div className="text-sm font-bold font-mono">{routeSummary.estimatedWalkMinutes} dk</div>
-                                        </div>
-                                    </div>
-
-                                    <ol className="space-y-2">
-                                        {routeStops.map((stop, index) => (
-                                            <li
-                                                key={stop.id}
-                                                className="flex items-center justify-between gap-2 p-2.5 rounded-card border border-line"
-                                            >
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="w-5 h-5 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                                                        {index + 1}
-                                                    </span>
-                                                    <span className="font-semibold truncate">{stop.title}</span>
-                                                </div>
-                                                <div className="flex items-center gap-1 shrink-0">
-                                                    <button
-                                                        type="button"
-                                                        disabled={index === 0}
-                                                        onClick={() => onUpdateRouteStops(moveRouteStop(routeStops, index, index - 1))}
-                                                        className="px-1.5 py-0.5 rounded border border-line disabled:opacity-40"
-                                                    >
-                                                        ↑
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={index === routeStops.length - 1}
-                                                        onClick={() => onUpdateRouteStops(moveRouteStop(routeStops, index, index + 1))}
-                                                        className="px-1.5 py-0.5 rounded border border-line disabled:opacity-40"
-                                                    >
-                                                        ↓
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onUpdateRouteStops(removeRouteStop(routeStops, stop.id))}
-                                                        className="px-1.5 py-0.5 rounded text-rose-600 dark:text-rose-400"
-                                                        aria-label={`${stop.title} durağını kaldır`}
-                                                    >
-                                                        ×
-                                                    </button>
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ol>
-
-                                    {routeSummary.googleMapsUrl && (
-                                        <a
-                                            href={sanitizeUrl(routeSummary.googleMapsUrl)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-card bg-accent hover:bg-accent-hover text-on-accent font-semibold"
-                                        >
-                                            <Navigation size={14} />
-                                            <span>Google Maps Çoklu Rota Aç</span>
-                                            <ExternalLink size={12} />
-                                        </a>
-                                    )}
-                                </>
                             )}
                         </div>
                     )}

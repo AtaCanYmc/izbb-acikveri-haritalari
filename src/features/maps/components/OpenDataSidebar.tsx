@@ -1,4 +1,4 @@
-import {memo, useEffect, useRef, useState} from 'react';
+import {lazy, memo, Suspense, useEffect, useRef, useState} from 'react';
 import {describeLoadError} from '../utils/loadErrorMessage.ts';
 import {
     Download,
@@ -26,7 +26,7 @@ import {
     Route,
     Info,
 } from 'lucide-react';
-import {Badge} from '../../../components/ui/index.ts';
+import {Badge, Skeleton} from '../../../components/ui/index.ts';
 import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
 import type {MapDataSourceState} from '../hooks/useOpenDataMapPage.ts';
@@ -42,6 +42,24 @@ import {
 } from '../utils/geospatial.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
 import Footer from '../../../components/footer/footer.tsx';
+import {PanelToolView} from './analysis/PanelToolView.tsx';
+
+// Loaded on first use, as the analysis dialog they came from was.
+const DistrictComparisonView = lazy(() =>
+    import('./analysis/DistrictComparisonView.tsx').then((m) => ({default: m.DistrictComparisonView})),
+);
+const RoutePlannerView = lazy(() =>
+    import('./analysis/RoutePlannerView.tsx').then((m) => ({default: m.RoutePlannerView})),
+);
+const ToolFallback = () => (
+    <div className="space-y-2" aria-hidden="true">
+        <Skeleton className="h-8 w-2/3"/>
+        <Skeleton className="h-24 w-full"/>
+    </div>
+);
+
+/** What the panel shows under its header: the list, or one analysis tool. */
+export type PanelView = 'list' | 'districts' | 'route';
 
 const groupedMapRegistry: Array<{ category: string; maps: MapDefinition[] }> = Array.from(
     mapRegistry.reduce((acc, item) => {
@@ -100,6 +118,12 @@ interface OpenDataSidebarProps {
     onToggleMapEngine?: () => void;
     routeStopIds?: Set<string>;
     onToggleRouteStop?: (point: MapPoint) => void;
+    /** Analysis tool shown in place of the list. Defaults to the list. */
+    panelView?: PanelView;
+    onChangePanelView?: (view: PanelView) => void;
+    routeStops?: MapPoint[];
+    onUpdateRouteStops?: (stops: MapPoint[]) => void;
+    userLocation?: [number, number] | null;
     onBackToHome?: () => void;
     onCloseSidebar?: () => void;
     loading: boolean;
@@ -406,6 +430,8 @@ const FilterAndSpatialToolbar = memo(({
     onToggleMapEngine,
     routeStopCount,
     onClearMeasurement,
+    onOpenRoutePlanner,
+    onOpenDistrictComparison,
     isDarkMode,
 }: {
     filters: MapFilterState;
@@ -423,6 +449,8 @@ const FilterAndSpatialToolbar = memo(({
     onToggleMapEngine?: () => void;
     routeStopCount?: number;
     onClearMeasurement?: () => void;
+    onOpenRoutePlanner?: () => void;
+    onOpenDistrictComparison?: () => void;
     isDarkMode: boolean;
 }) => {
     const [showFilters, setShowFilters] = useState(false);
@@ -497,6 +525,17 @@ const FilterAndSpatialToolbar = memo(({
                         <span>Yoğunluk</span>
                     </button>
                 )}
+                {onOpenRoutePlanner && (
+                    <button
+                        type="button"
+                        onClick={onOpenRoutePlanner}
+                        className={chipClass(Boolean(routeStopCount && routeStopCount > 0))}
+                        title="Çok duraklı rota planlayıcı"
+                    >
+                        <Route size={11} />
+                        <span>Rota{routeStopCount ? ` (${routeStopCount})` : ''}</span>
+                    </button>
+                )}
                 {onOpenCkanDiscovery && (
                     <button
                         type="button"
@@ -512,11 +551,11 @@ const FilterAndSpatialToolbar = memo(({
                     <button
                         type="button"
                         onClick={onOpenPlatformHub}
-                        className={clsx(chipClass(Boolean(routeStopCount && routeStopCount > 0)), 'md:hidden')}
-                        title="İlçe Karşılaştırma, Çoklu Rota, Analiz & Canlı Ulaşım"
+                        className={clsx(chipClass(false), 'md:hidden')}
+                        title="Veri sağlığı, çevrimdışı paket ve canlı ulaşım"
                     >
                         <Compass size={11} />
-                        <span>Platform{routeStopCount ? ` (${routeStopCount})` : ''}</span>
+                        <span>Platform</span>
                     </button>
                 )}
                 {onToggleMapEngine && (
@@ -673,6 +712,15 @@ const FilterAndSpatialToolbar = memo(({
                             </div>
                         </button>
                     ))}
+                    {onOpenDistrictComparison && (
+                        <button
+                            type="button"
+                            onClick={onOpenDistrictComparison}
+                            className="mt-1 text-[10px] font-semibold text-accent-fg hover:underline"
+                        >
+                            Nüfusa göre ilçe karşılaştırması →
+                        </button>
+                    )}
                 </div>
             )}
 
@@ -810,6 +858,8 @@ const PointCard = memo(({
                                 'inline-flex items-center gap-0.5 font-semibold hover:underline',
                                 isInRoute ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'
                             )}
+                            aria-pressed={isInRoute}
+                            aria-label={isInRoute ? `${point.title}: rotadan çıkar` : `${point.title}: rotaya ekle`}
                             title="Çoklu nokta rotasına ekle/çıkar"
                         >
                             <Route size={10} />
@@ -1050,6 +1100,11 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         onToggleMapEngine,
         routeStopIds,
         onToggleRouteStop,
+        panelView = 'list',
+        onChangePanelView,
+        routeStops = [],
+        onUpdateRouteStops,
+        userLocation = null,
         onBackToHome,
         onCloseSidebar,
         loading,
@@ -1100,44 +1155,75 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                     onReloadData={onReloadData}
                     onOpenDatasetInfo={onOpenDatasetInfo}
                 />
-                {filters && filterOptions && onUpdateFilters && (
-                    <FilterAndSpatialToolbar
-                        filters={filters}
-                        filterOptions={filterOptions}
-                        hasFiltersActive={hasFiltersActive}
-                        districtDensity={districtDensity}
-                        hasUserLocation={hasUserLocation}
-                        pointMeasurement={pointMeasurement}
-                        onUpdateFilters={onUpdateFilters}
-                        onResetFilters={onResetFilters}
-                        onCopyShareableUrl={onCopyShareableUrl}
-                        onOpenCkanDiscovery={onOpenCkanDiscovery}
-                        onOpenPlatformHub={onOpenPlatformHub}
-                        mapEngine={mapEngine}
-                        onToggleMapEngine={onToggleMapEngine}
-                        routeStopCount={routeStopIds?.size ?? 0}
-                        onClearMeasurement={() => onSetMeasureTarget?.(null)}
+                {panelView === 'districts' && onChangePanelView ? (
+                    <PanelToolView
+                        title="İlçe karşılaştırma"
+                        description={`${mapDefinition.title} • ${points.length} kayıt`}
+                        onBack={() => onChangePanelView('list')}
+                    >
+                        <Suspense fallback={<ToolFallback/>}>
+                            <DistrictComparisonView points={points}/>
+                        </Suspense>
+                    </PanelToolView>
+                ) : panelView === 'route' && onChangePanelView && onUpdateRouteStops ? (
+                    <PanelToolView
+                        title="Rota planlayıcı"
+                        description={routeStops.length > 0 ? `${routeStops.length} durak` : undefined}
+                        onBack={() => onChangePanelView('list')}
+                    >
+                        <Suspense fallback={<ToolFallback/>}>
+                            <RoutePlannerView
+                                routeStops={routeStops}
+                                onUpdateRouteStops={onUpdateRouteStops}
+                                userLocation={userLocation}
+                                onSelectStop={onSelectPoint}
+                            />
+                        </Suspense>
+                    </PanelToolView>
+                ) : (
+                    <>
+                    {filters && filterOptions && onUpdateFilters && (
+                        <FilterAndSpatialToolbar
+                            filters={filters}
+                            filterOptions={filterOptions}
+                            hasFiltersActive={hasFiltersActive}
+                            districtDensity={districtDensity}
+                            hasUserLocation={hasUserLocation}
+                            pointMeasurement={pointMeasurement}
+                            onUpdateFilters={onUpdateFilters}
+                            onResetFilters={onResetFilters}
+                            onCopyShareableUrl={onCopyShareableUrl}
+                            onOpenCkanDiscovery={onOpenCkanDiscovery}
+                            onOpenPlatformHub={onOpenPlatformHub}
+                            mapEngine={mapEngine}
+                            onToggleMapEngine={onToggleMapEngine}
+                            routeStopCount={routeStopIds?.size ?? 0}
+                            onClearMeasurement={() => onSetMeasureTarget?.(null)}
+                            onOpenRoutePlanner={onChangePanelView && onUpdateRouteStops ? () => onChangePanelView('route') : undefined}
+                            onOpenDistrictComparison={onChangePanelView ? () => onChangePanelView('districts') : undefined}
+                            isDarkMode={isDarkMode}
+                        />
+                    )}
+                    <PointsList
+                        mapDefinition={mapDefinition}
+                        points={points}
+                        totalCount={totalCount}
+                        distancesById={distancesById}
+                        selectedPoint={selectedPoint}
+                        measureTargetPoint={measureTargetPoint}
+                        routeStopIds={routeStopIds}
+                        onSelectPoint={onSelectPoint}
+                        onSetMeasureTarget={onSetMeasureTarget}
+                        onToggleRouteStop={onToggleRouteStop}
+                        onCloseSidebar={onCloseSidebar}
+                        loading={loading}
                         isDarkMode={isDarkMode}
+                        dataSource={dataSource}
+                        errorMessage={errorMessage}
+                        onReloadData={onReloadData}
                     />
+                    </>
                 )}
-                <PointsList
-                    mapDefinition={mapDefinition}
-                    points={points}
-                    totalCount={totalCount}
-                    distancesById={distancesById}
-                    selectedPoint={selectedPoint}
-                    measureTargetPoint={measureTargetPoint}
-                    routeStopIds={routeStopIds}
-                    onSelectPoint={onSelectPoint}
-                    onSetMeasureTarget={onSetMeasureTarget}
-                    onToggleRouteStop={onToggleRouteStop}
-                    onCloseSidebar={onCloseSidebar}
-                    loading={loading}
-                    isDarkMode={isDarkMode}
-                    dataSource={dataSource}
-                    errorMessage={errorMessage}
-                    onReloadData={onReloadData}
-                />
                 <Footer isDarkMode={isDarkMode} />
             </div>
         </aside>
