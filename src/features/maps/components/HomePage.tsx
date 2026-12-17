@@ -1,14 +1,18 @@
 import {useState, useMemo} from 'react';
-import {Search, X, Layers, Sun, Moon, Contrast, ArrowRight, ExternalLink, Activity, ShieldAlert, Car, Wifi} from 'lucide-react';
+import {Search, X, Layers, Sun, Moon, Contrast, ArrowRight, ExternalLink, Activity, ShieldAlert, Car, Wifi, Clock} from 'lucide-react';
 import clsx from 'clsx';
 import {mapRegistry, TOTAL_CATEGORY_COUNT, TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
 import {searchMaps} from '../utils/searchUtils.ts';
 import {resolveAssetUrl} from '../../../utils/assetUtils.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
+import {getRecentMapIds} from '../utils/offlineCache.ts';
+import {mapSwitcherShortcutLabel} from '../hooks/useMapSwitcherShortcut.ts';
 
 interface HomePageProps {
     onSelectMap: (mapId: string) => void;
+    /** Opens the Ctrl/Cmd+K map switcher. */
+    onOpenMapSwitcher?: () => void;
     isDarkMode: boolean;
     onToggleTheme: () => void;
     isHighContrast?: boolean;
@@ -52,12 +56,19 @@ const FEATURED_MAP_IDS = [
 
 export const HomePage = ({
     onSelectMap,
+    onOpenMapSwitcher,
     isDarkMode,
     onToggleTheme,
     isHighContrast = false,
     onToggleHighContrast,
 }: HomePageProps) => {
     const [searchQuery, setSearchQuery] = useState('');
+    const [recentMaps] = useState(() => {
+        const byId = new Map(mapRegistry.map((map) => [map.id, map]));
+        return getRecentMapIds(6)
+            .map((id) => byId.get(id))
+            .filter((map): map is typeof mapRegistry[number] => Boolean(map));
+    });
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
     const categories = useMemo(() => {
@@ -253,6 +264,23 @@ export const HomePage = ({
                             <ExternalLink size={13} className="opacity-70" />
                         </a>
 
+                        {onOpenMapSwitcher && (
+                            <button
+                                type="button"
+                                onClick={onOpenMapSwitcher}
+                                aria-keyshortcuts="Control+K Meta+K"
+                                aria-label="Harita ara"
+                                title={`Harita ara (${mapSwitcherShortcutLabel()})`}
+                                className="h-11 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-medium text-fg-muted hover:text-fg hover:border-line-strong transition-colors"
+                            >
+                                <Search size={16} aria-hidden="true" />
+                                <span className="hidden sm:inline">Harita ara</span>
+                                <kbd aria-hidden="true" className="hidden md:inline-flex rounded border border-line bg-surface-2 px-1.5 font-mono text-[10px] text-fg-subtle">
+                                    {mapSwitcherShortcutLabel()}
+                                </kbd>
+                            </button>
+                        )}
+
                         {onToggleHighContrast && (
                             <button
                                 type="button"
@@ -292,23 +320,19 @@ export const HomePage = ({
             <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10 sm:space-y-12">
                 {/* Hero Showcase Section */}
                 <section className={clsx(
-                    'relative overflow-hidden rounded-3xl border p-6 sm:p-10 transition-colors shadow-sm',
+                    'relative overflow-hidden rounded-panel border p-6 sm:p-8 transition-colors',
                     isDarkMode
                         ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/60 to-slate-950 border-slate-800'
                         : 'bg-gradient-to-br from-white via-sky-50/40 to-slate-50 border-sky-100'
                 )}>
-                    {/* Background decorative glows */}
-                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-sky-500/10 dark:bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-
                     <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                         <div className="lg:col-span-7 space-y-5">
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
-                                <span className="w-2 h-2 rounded-full bg-sky-500 animate-ping" />
+                                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-sky-500" />
                                 <span>T.C. İZMİR BÜYÜKŞEHİR BELEDİYESİ AÇIK VERİ KATALOĞU</span>
                             </div>
 
-                            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.15]">
+                            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.15]">
                                 İzmir&apos;in Şehir Verilerini <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 to-teal-500 dark:from-sky-400 dark:to-teal-300">Haritada Keşfedin</span>
                             </h2>
 
@@ -377,13 +401,38 @@ export const HomePage = ({
                                         </button>
                                     ))}
                                 </div>
+
+                                {/* Recently viewed maps (local to this browser) */}
+                                {recentMaps.length > 0 && (
+                                    <nav aria-label="Son görüntülenen haritalar" className="flex flex-wrap items-center gap-1.5 text-xs">
+                                        <span className="inline-flex items-center gap-1 font-medium mr-1 text-fg-muted">
+                                            <Clock size={13} aria-hidden="true" />
+                                            Son görüntülenenler:
+                                        </span>
+                                        {recentMaps.map((map) => (
+                                            <button
+                                                key={map.id}
+                                                type="button"
+                                                onClick={() => onSelectMap(map.id)}
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control border border-line bg-surface text-fg hover:border-line-strong transition-colors"
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="h-2 w-2 rounded-full"
+                                                    style={{backgroundColor: getCategoryConfig(map.category).accentColor}}
+                                                />
+                                                {map.title}
+                                            </button>
+                                        ))}
+                                    </nav>
+                                )}
                             </div>
                         </div>
 
                         {/* Visual Showcase Graphic */}
                         <div className="lg:col-span-5 flex justify-center items-center">
                             <div className={clsx(
-                                'relative w-full max-w-md p-6 rounded-3xl border flex flex-col items-center justify-center text-center shadow-lg backdrop-blur-sm',
+                                'relative w-full max-w-md p-6 rounded-panel border flex flex-col items-center justify-center text-center shadow-e1',
                                 isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-white/90 border-sky-100'
                             )}>
                                 <div className="w-full max-h-56 flex items-center justify-center overflow-hidden mb-4">
