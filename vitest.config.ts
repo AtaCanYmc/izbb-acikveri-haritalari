@@ -14,6 +14,7 @@ export default defineConfig({
       reportsDirectory: './coverage',
       include: [
         'src/features/maps/domain/**/*.ts',
+        'src/features/maps/engines/**/*.ts',
         'src/features/maps/services/**/*.ts',
         'src/features/maps/utils/**/*.ts',
         'src/utils/**/*.ts',

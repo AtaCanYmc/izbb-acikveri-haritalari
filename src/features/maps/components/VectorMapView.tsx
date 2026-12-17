@@ -3,6 +3,8 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type {MapPoint} from '../types/mapData.ts';
 import type {MultiStopRouteSummary} from '../domain/routePlanner.ts';
+import {buildRouteLayerSpec, type MapEngine} from '../engines/mapEngine.ts';
+import {createMapLibreMapEngine, type MapLibreMapLike} from '../engines/mapLibreMapEngine.ts';
 
 interface VectorMapViewProps {
     points: MapPoint[];
@@ -40,6 +42,7 @@ export const VectorMapView = memo(({
 }: VectorMapViewProps) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
+    const engineRef = useRef<MapEngine | null>(null);
     const pointsRef = useRef<MapPoint[]>(points);
     const onMarkerClickRef = useRef(onMarkerClick);
 
@@ -63,6 +66,7 @@ export const VectorMapView = memo(({
 
         map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
         mapRef.current = map;
+        engineRef.current = createMapLibreMapEngine(map as unknown as MapLibreMapLike);
 
         const setupLayers = () => {
             if (!map.getSource('open-data-points')) {
@@ -154,6 +158,8 @@ export const VectorMapView = memo(({
         map.on('load', setupLayers);
 
         return () => {
+            engineRef.current?.destroy();
+            engineRef.current = null;
             map.remove();
             mapRef.current = null;
         };
@@ -167,38 +173,20 @@ export const VectorMapView = memo(({
     }, [points]);
 
     useEffect(() => {
-        const map = mapRef.current;
-        if (!map || !map.isStyleLoaded()) return;
-        const source = map.getSource('multi-stop-route') as maplibregl.GeoJSONSource | undefined;
-        if (!source) return;
-
-        if (routeSummary && routeSummary.polyline.length >= 2) {
-            source.setData({
-                type: 'FeatureCollection',
-                features: [
-                    {
-                        type: 'Feature',
-                        properties: {},
-                        geometry: {
-                            type: 'LineString',
-                            coordinates: routeSummary.polyline.map(([lat, lng]) => [lng, lat]),
-                        },
-                    },
-                ],
-            });
+        const engine = engineRef.current;
+        if (!engine) return;
+        const routeSpec = routeSummary ? buildRouteLayerSpec(routeSummary) : null;
+        if (routeSpec) {
+            engine.addLayer(routeSpec);
         } else {
-            source.setData({type: 'FeatureCollection', features: []});
+            engine.removeLayer('overlay-multi-stop-route');
         }
     }, [routeSummary]);
 
     useEffect(() => {
-        const map = mapRef.current;
-        if (!map || !selectedPoint) return;
-        map.flyTo({
-            center: [selectedPoint.longitude, selectedPoint.latitude],
-            zoom: 15,
-            duration: 900,
-        });
+        const engine = engineRef.current;
+        if (!engine || !selectedPoint) return;
+        engine.setView([selectedPoint.latitude, selectedPoint.longitude], 15, true);
     }, [selectedPoint]);
 
     return (

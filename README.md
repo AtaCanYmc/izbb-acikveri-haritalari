@@ -68,9 +68,10 @@ Uygulama, belediye açık veri servislerinden çekilen ham veriyi normalize eder
     │   ├── config/             # mapRegistry.ts (36 katman tanımı)
     │   ├── hooks/              # useOpenDataMapPage, useLocationPermission, useMapQueryParam
     │   ├── pages/              # OpenDataMapPage.tsx
-    │   ├── data/               # Data Layer barrel (API, Zod, adapters, loaders, CKAN, transit, cache)
+    │   ├── data/               # Data Layer barrel (API, Zod, adapters, loaders, CKAN, transit, dataHealth, cache)
     │   ├── domain/             # Business Layer barrel (filters, geospatial, districtComparison, routePlanner)
-    │   ├── services/           # izmirOpenDataClient, mapDataSchemas, mapDataAdapter, mapDataLoaders, ckanDiscovery, realtimeTransit
+    │   ├── engines/            # Ortak MapEngine sözleşmesi (mapEngine, leafletMapEngine, mapLibreMapEngine)
+    │   ├── services/           # izmirOpenDataClient, mapDataSchemas, mapDataAdapter, mapDataLoaders, ckanDiscovery, realtimeTransit, dataHealth
     │   ├── types/              # mapData.ts
     │   └── utils/              # categoryMeta, filterUtils, geospatial, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
     └── utils/                  # assetUtils.ts, dateUtils.ts, security.ts
@@ -125,8 +126,8 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Veri Güvenilirliği ve GeoJSON Katmanı:** `izmir-open-data-js` v2.4.0 (`toGeoJSON`, `extractCoordinates`) ve Zod çalışma zamanı doğrulaması, `(0, 0)`/hatalı koordinat temizliği, mükerrer nokta ayıklama ve timeout/retry mekanizması.
 - **Veri Güncelliği ve Atıf:** Her haritada canlı/önbellek/çevrimdışı kaynak göstergesi, son güncelleme zamanı, manuel yenileme ve veri seti bazlı **CC BY 4.0** kaynak bağlantısı.
 - **Performans ve Mobil Optimizasyon:** İsteğe bağlı (`React.lazy`) harita ve dışa aktarım yüklemesi, WebWorker kümeleme ve mobil cihazlar için hafifletilmiş harita render ön ayarı.
-- **Platform Merkezi (v2.0):** TÜİK ilçe nüfus verileriyle **İlçe Karşılaştırma**, nearest-neighbor optimizasyonlu **Çoklu Rota Planlayıcı**, **Açık Veri Analiz Merkezi**, **Canlı ESHOT & BİSİM** akışları ve kalıcı **Afet Çevrimdışı Paketi**.
-- **Harita Motoru Ayrımı (Leaflet & MapLibre GL):** Standart harita ve işaretçi kümeleri için **Leaflet 1.9** (WebWorker destekli), yüksek yoğunluklu vektör karo görünümleri için ise isteğe bağlı (`React.lazy`) **MapLibre GL** motoru kullanılır.
+- **Platform Merkezi (v2.0+):** Canlı **Veri Sağlığı Paneli** (geçerli kayıt oranı, elenen/hatalı koordinat, eskime süresi), TÜİK ilçe nüfus verileriyle **İlçe Karşılaştırma**, nearest-neighbor optimizasyonlu **Çoklu Rota Planlayıcı**, **Açık Veri Analiz Merkezi**, **Canlı ESHOT & BİSİM** akışları ve kalıcı **Afet Çevrimdışı Paketi**.
+- **Ortak `MapEngine` Mimarisi (Leaflet & MapLibre GL):** Standart haritalar için **Leaflet 1.9** (WebWorker destekli) ve yüksek yoğunluklu vektör karo görünümleri için isteğe bağlı (`React.lazy`) **MapLibre GL**, ortak `MapEngine` (`addLayer`, `removeLayer`, `setView`, `fitBounds`) arayüzü üzerinden yönetilir.
 - **Tek Kaynak Katman Yönetimi:** `mapRegistry.ts` üzerinden türetilen `TOTAL_MAP_COUNT` (42 katman) ve `TOTAL_CATEGORY_COUNT` değerleri arayüz, SEO meta etiketleri, `index.html` ve PWA manifestinde tek kaynaktan beslenir.
 - **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme, ayarlanabilir TTL `1/6/24 saat`, çevrimiçi/çevrimdışı durum çubuğu ve Service Worker güncelleme bildirimi).
 

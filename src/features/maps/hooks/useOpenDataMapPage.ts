@@ -16,6 +16,8 @@ import {
     type LatLngPoint,
 } from "../utils/geospatial.ts";
 import {readCachedMapEntry, recordMapView, writeCachedMapPoints} from "../utils/offlineCache.ts";
+import {consumeLastAdaptationStats} from "../services/mapDataAdapter.ts";
+import {recordDatasetHealth} from "../services/dataHealth.ts";
 import type {GeoBounds} from "../utils/viewportBounds.ts";
 import {useLocationPermission} from "./useLocationPermission.ts";
 
@@ -146,6 +148,17 @@ export const useOpenDataMapPage = (
                 setSelectedPoint(null);
                 setMeasureTargetPoint(null);
                 const updatedAt = writeCachedMapPoints(mapDefinition.id, nextPoints);
+                const stats = consumeLastAdaptationStats() ?? {
+                    rawCount: nextPoints.length,
+                    validCount: nextPoints.length,
+                    invalidSchemaCount: 0,
+                    invalidCoordCount: 0,
+                    duplicateCount: 0,
+                };
+                recordDatasetHealth(mapDefinition.id, stats, {
+                    source: 'live',
+                    lastSyncAt: updatedAt,
+                });
                 setDataSource('live');
                 setLastUpdatedAt(updatedAt);
                 setErrorMessage(null);
@@ -156,9 +169,24 @@ export const useOpenDataMapPage = (
                 }
                 const fallbackEntry = freshCache ?? readCachedMapEntry(mapDefinition.id, {allowStale: true});
                 if (fallbackEntry && fallbackEntry.points.length > 0) {
+                    const fallbackSource = fallbackEntry.isFresh ? 'cache' : 'stale-cache';
                     setPoints(fallbackEntry.points);
-                    setDataSource(fallbackEntry.isFresh ? 'cache' : 'stale-cache');
+                    setDataSource(fallbackSource);
                     setLastUpdatedAt(fallbackEntry.updatedAt);
+                    recordDatasetHealth(
+                        mapDefinition.id,
+                        {
+                            rawCount: fallbackEntry.points.length,
+                            validCount: fallbackEntry.points.length,
+                            invalidSchemaCount: 0,
+                            invalidCoordCount: 0,
+                            duplicateCount: 0,
+                        },
+                        {
+                            source: fallbackSource,
+                            lastSyncAt: fallbackEntry.updatedAt,
+                        },
+                    );
                     toast('Çevrimdışı önbellek verisi gösteriliyor', {icon: '⚡'});
                 } else {
                     const message = error instanceof Error
@@ -169,6 +197,21 @@ export const useOpenDataMapPage = (
                     setDataSource('error');
                     setLastUpdatedAt(null);
                     setErrorMessage(message);
+                    recordDatasetHealth(
+                        mapDefinition.id,
+                        {
+                            rawCount: 0,
+                            validCount: 0,
+                            invalidSchemaCount: 0,
+                            invalidCoordCount: 0,
+                            duplicateCount: 0,
+                        },
+                        {
+                            source: 'error',
+                            lastSyncAt: null,
+                            errorMessage: message,
+                        },
+                    );
                     toast.error('Harita verileri alınamadı. Lütfen daha sonra tekrar deneyin.');
                 }
             } finally {

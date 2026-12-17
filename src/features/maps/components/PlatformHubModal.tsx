@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {
+    Activity,
     BarChart3,
     Bus,
     Download,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
+import {mapRegistry, TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import type {MapDefinition, MapPoint} from '../types/mapData.ts';
 import {buildDistrictComparison} from '../domain/districtComparison.ts';
 import {
@@ -22,6 +24,10 @@ import {
     optimizeRouteOrder,
     removeRouteStop,
 } from '../domain/routePlanner.ts';
+import {
+    computePlatformHealthSummary,
+    formatStalenessAge,
+} from '../services/dataHealth.ts';
 import {
     CACHE_TTL_PRESETS_HOURS,
     clearEmergencyOfflinePack,
@@ -43,7 +49,7 @@ import {
 } from '../services/realtimeTransit.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
 
-type HubTab = 'districts' | 'route' | 'analytics' | 'transit';
+type HubTab = 'health' | 'districts' | 'route' | 'analytics' | 'transit';
 
 interface PlatformHubModalProps {
     isOpen: boolean;
@@ -97,6 +103,11 @@ export const PlatformHubModal = ({
 
     const routeSummary = useMemo(() => calculateRouteSummary(routeStops), [routeStops]);
     const cachedSummaries = isOpen ? listCachedMapSummaries() : [];
+    const healthSummary = isOpen ? computePlatformHealthSummary(TOTAL_MAP_COUNT) : null;
+    const mapTitleById = useMemo(
+        () => new Map(mapRegistry.map((m) => [m.id, m.title])),
+        [],
+    );
 
     const handleSaveEmergencyPack = async () => {
         setSavingPack(true);
@@ -224,6 +235,10 @@ export const PlatformHubModal = ({
 
                 {/* Tabs */}
                 <div className={clsx('flex overflow-x-auto border-b px-4 shrink-0', isDarkMode ? 'border-slate-800' : 'border-slate-200')}>
+                    <button type="button" onClick={() => setActiveTab('health')} className={tabBtn('health')}>
+                        <Activity size={14} />
+                        <span>Veri Sağlığı</span>
+                    </button>
                     <button type="button" onClick={() => setActiveTab('districts')} className={tabBtn('districts')}>
                         <BarChart3 size={14} />
                         <span>İlçe Karşılaştırma</span>
@@ -253,6 +268,87 @@ export const PlatformHubModal = ({
 
                 {/* Tab Body */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 custom-scrollbar text-xs">
+                    {activeTab === 'health' && healthSummary && (
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                    <div className="text-[10px] opacity-70">Veri Katmanı</div>
+                                    <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400">
+                                        {healthSummary.monitoredDatasets} / {healthSummary.totalDatasets}
+                                    </div>
+                                </div>
+                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                    <div className="text-[10px] opacity-70">Geçerli Kayıt Oranı</div>
+                                    <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                                        {healthSummary.overallValidRatio !== null ? `%${healthSummary.overallValidRatio}` : '—'}
+                                    </div>
+                                </div>
+                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                    <div className="text-[10px] opacity-70">Hatalı / Eksik Koordinat</div>
+                                    <div className="text-base font-bold font-mono text-amber-600 dark:text-amber-400">
+                                        {healthSummary.totalDroppedCoords}
+                                    </div>
+                                </div>
+                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                    <div className="text-[10px] opacity-70">Son Senkronizasyon</div>
+                                    <div className="text-xs font-bold font-mono mt-1">
+                                        {formatStalenessAge(healthSummary.lastSyncAt)}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {healthSummary.records.length === 0 ? (
+                                <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 opacity-75">
+                                    Haritaları açtıkça veri kalitesi, geçerli kayıt oranı ve senkronizasyon metrikleri burada canlı olarak raporlanır.
+                                </div>
+                            ) : (
+                                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                                    <table className="w-full text-left border-collapse text-[11px]">
+                                        <thead className={isDarkMode ? 'bg-slate-800/80 text-slate-300' : 'bg-slate-50 text-slate-700'}>
+                                            <tr>
+                                                <th className="p-2.5">Katman</th>
+                                                <th className="p-2.5">Durum</th>
+                                                <th className="p-2.5 text-right">Geçerli / Ham</th>
+                                                <th className="p-2.5 text-right">Elenen</th>
+                                                <th className="p-2.5 text-right">Güncellik</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {healthSummary.records.map((rec) => {
+                                                const badge =
+                                                    rec.status === 'healthy'
+                                                        ? {text: 'Sağlıklı', cls: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}
+                                                        : rec.status === 'degraded'
+                                                            ? {text: 'Eksik Veri', cls: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'}
+                                                            : rec.status === 'stale'
+                                                                ? {text: 'Eski', cls: 'bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300'}
+                                                                : {text: 'Hata', cls: 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'};
+                                                const dropped = rec.invalidCoordCount + rec.invalidSchemaCount + rec.duplicateCount;
+                                                return (
+                                                    <tr key={rec.mapId}>
+                                                        <td className="p-2.5 font-semibold">{mapTitleById.get(rec.mapId) ?? rec.mapId}</td>
+                                                        <td className="p-2.5">
+                                                            <span className={clsx('px-1.5 py-0.5 rounded text-[10px] font-semibold', badge.cls)}>
+                                                                {badge.text}
+                                                            </span>
+                                                        </td>
+                                                        <td className="p-2.5 text-right font-mono">
+                                                            {rec.validCount} / {rec.rawCount} ({rec.validRatio}%)
+                                                        </td>
+                                                        <td className="p-2.5 text-right font-mono">{dropped}</td>
+                                                        <td className="p-2.5 text-right font-mono opacity-80">
+                                                            {formatStalenessAge(rec.lastSyncAt)}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {activeTab === 'districts' && (
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">

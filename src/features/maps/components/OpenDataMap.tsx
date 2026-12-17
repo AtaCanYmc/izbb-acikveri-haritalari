@@ -8,6 +8,13 @@ import 'leaflet.markercluster';
 import {getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
 import type {MapPoint} from '../types/mapData.ts';
 import type {MultiStopRouteSummary} from '../domain/routePlanner.ts';
+import {
+    buildHeatmapLayerSpec,
+    buildMeasurementLayerSpec,
+    buildNearbyRadiusLayerSpec,
+    buildRouteLayerSpec,
+} from '../engines/mapEngine.ts';
+import {createLeafletMapEngine} from '../engines/leafletMapEngine.ts';
 import {computeHeatmapCells, type PointDistanceMeasurement} from '../utils/geospatial.ts';
 import {detectInitialMapRenderPreset, type MapRenderPreset} from '../utils/mapPerformance.ts';
 import {getTileLayerConfig} from '../utils/mapTileConfig.ts';
@@ -240,68 +247,47 @@ const SpatialOverlays = memo(({
 }) => {
     const map = useMap();
     const [zoom, setZoom] = useState(() => map.getZoom());
-    const [overlayGroup] = useState<L.LayerGroup>(() => L.layerGroup());
+    const engine = useMemo(() => createLeafletMapEngine(map), [map]);
 
     useEffect(() => {
         const onZoom = () => setZoom(map.getZoom());
         map.on('zoomend', onZoom);
-        map.addLayer(overlayGroup);
         return () => {
             map.off('zoomend', onZoom);
-            map.removeLayer(overlayGroup);
+            engine.destroy();
         };
-    }, [map, overlayGroup]);
+    }, [map, engine]);
 
     useEffect(() => {
-        overlayGroup.clearLayers();
-
         if (showHeatmap && points.length > 0) {
-            const cells = computeHeatmapCells(points, zoom);
-            for (const cell of cells) {
-                const color = cell.intensity > 0.7 ? '#ef4444' : cell.intensity > 0.4 ? '#f97316' : '#0ea5e9';
-                const radius = Math.round(14 + cell.intensity * 26);
-                L.circleMarker([cell.latitude, cell.longitude], {
-                    radius,
-                    color: 'transparent',
-                    fillColor: color,
-                    fillOpacity: 0.22 + cell.intensity * 0.35,
-                    interactive: false,
-                }).addTo(overlayGroup);
-            }
+            engine.addLayer(buildHeatmapLayerSpec(computeHeatmapCells(points, zoom)));
+        } else {
+            engine.removeLayer('overlay-heatmap');
         }
 
-        if (nearbyRadiusKm && nearbyRadiusKm > 0 && userLocation) {
-            L.circle(userLocation, {
-                radius: nearbyRadiusKm * 1000,
-                color: '#0284c7',
-                weight: 2,
-                dashArray: '6 4',
-                fillColor: '#38bdf8',
-                fillOpacity: 0.08,
-                interactive: false,
-            }).addTo(overlayGroup);
+        const radiusSpec =
+            nearbyRadiusKm && nearbyRadiusKm > 0 && userLocation
+                ? buildNearbyRadiusLayerSpec(userLocation, nearbyRadiusKm)
+                : null;
+        if (radiusSpec) {
+            engine.addLayer(radiusSpec);
+        } else {
+            engine.removeLayer('overlay-nearby-radius');
         }
 
         if (measurement) {
-            L.polyline(measurement.polyline, {
-                color: '#7c3aed',
-                weight: 3,
-                dashArray: '8 6',
-            })
-                .bindTooltip(measurement.formattedDistance, {permanent: true, direction: 'center'})
-                .addTo(overlayGroup);
+            engine.addLayer(buildMeasurementLayerSpec(measurement));
+        } else {
+            engine.removeLayer('overlay-measurement');
         }
 
-        if (routeSummary && routeSummary.polyline.length >= 2) {
-            L.polyline(routeSummary.polyline, {
-                color: '#6d28d9',
-                weight: 4,
-                opacity: 0.9,
-            })
-                .bindTooltip(`Rota: ${routeSummary.formattedTotalDistance}`, {sticky: true})
-                .addTo(overlayGroup);
+        const routeSpec = routeSummary ? buildRouteLayerSpec(routeSummary) : null;
+        if (routeSpec) {
+            engine.addLayer(routeSpec);
+        } else {
+            engine.removeLayer('overlay-multi-stop-route');
         }
-    }, [overlayGroup, points, showHeatmap, zoom, userLocation, nearbyRadiusKm, measurement, routeSummary]);
+    }, [engine, points, showHeatmap, zoom, userLocation, nearbyRadiusKm, measurement, routeSummary]);
 
     return null;
 });

@@ -10,6 +10,7 @@ import {
     geoJsonPositionToLatLng,
     sanitizeTextField,
 } from "../utils/mapPointBuilders.ts";
+import type {DataAdaptationStats} from "./dataHealth.ts";
 import {
     extractWrappedRecords,
     geoJsonFeatureCollectionSchema,
@@ -23,6 +24,41 @@ import {
     type RawOtopark,
     type RawVapurIskele,
 } from "./mapDataSchemas.ts";
+
+export interface AdaptedDatasetResult {
+    points: MapPoint[];
+    stats: DataAdaptationStats;
+}
+
+let lastAdaptationStats: DataAdaptationStats | null = null;
+
+export const consumeLastAdaptationStats = (): DataAdaptationStats | null => {
+    const snapshot = lastAdaptationStats;
+    lastAdaptationStats = null;
+    return snapshot;
+};
+
+const finalizeAdaptedPoints = (
+    rawCount: number,
+    invalidSchemaCount: number,
+    validSchemaCount: number,
+    preDedupePoints: MapPoint[],
+): AdaptedDatasetResult => {
+    const invalidCoordCount = Math.max(0, validSchemaCount - preDedupePoints.length);
+    const deduped = deduplicateMapPoints(preDedupePoints);
+    const duplicateCount = Math.max(0, preDedupePoints.length - deduped.length);
+
+    const stats: DataAdaptationStats = {
+        rawCount,
+        validCount: deduped.length,
+        invalidSchemaCount,
+        invalidCoordCount,
+        duplicateCount,
+    };
+    lastAdaptationStats = stats;
+
+    return {points: deduped, stats};
+};
 
 export interface RetryOptions {
     maxRetries?: number;
@@ -137,7 +173,8 @@ export const extractLeafletLatLng = (
 };
 
 export const adaptEczanePayload = (rawPayload: unknown): MapPoint[] => {
-    const {valid} = parseRecordArray<RawEczane>(rawPayload, rawEczaneSchema);
+    const {valid, droppedCount} = parseRecordArray<RawEczane>(rawPayload, rawEczaneSchema);
+    const rawCount = Array.isArray(rawPayload) ? rawPayload.length : valid.length + droppedCount;
     const collection = normalizeToValidatedGeoJson(valid);
     const points: MapPoint[] = [];
 
@@ -184,11 +221,12 @@ export const adaptEczanePayload = (rawPayload: unknown): MapPoint[] => {
         );
     }
 
-    return deduplicateMapPoints(points);
+    return finalizeAdaptedPoints(rawCount, droppedCount, valid.length, points).points;
 };
 
 export const adaptOtoparkPayload = (rawPayload: unknown): MapPoint[] => {
-    const {valid} = parseRecordArray<RawOtopark>(rawPayload, rawOtoparkSchema);
+    const {valid, droppedCount} = parseRecordArray<RawOtopark>(rawPayload, rawOtoparkSchema);
+    const rawCount = Array.isArray(rawPayload) ? rawPayload.length : valid.length + droppedCount;
     const collection = normalizeToValidatedGeoJson(valid);
     const points: MapPoint[] = [];
 
@@ -226,12 +264,12 @@ export const adaptOtoparkPayload = (rawPayload: unknown): MapPoint[] => {
         );
     }
 
-    return deduplicateMapPoints(points);
+    return finalizeAdaptedPoints(rawCount, droppedCount, valid.length, points).points;
 };
 
 export const adaptOnemliYerPayload = (prefix: string, rawPayload: unknown): MapPoint[] => {
     const records = extractWrappedRecords(rawPayload);
-    const {valid} = parseRecordArray<RawOnemliYer>(records, rawOnemliYerSchema);
+    const {valid, droppedCount} = parseRecordArray<RawOnemliYer>(records, rawOnemliYerSchema);
     const collection = normalizeToValidatedGeoJson(valid);
     const points: MapPoint[] = [];
 
@@ -270,11 +308,12 @@ export const adaptOnemliYerPayload = (prefix: string, rawPayload: unknown): MapP
         );
     }
 
-    return deduplicateMapPoints(points);
+    return finalizeAdaptedPoints(records.length, droppedCount, valid.length, points).points;
 };
 
 export const adaptVapurPayload = (rawPayload: unknown): MapPoint[] => {
-    const {valid} = parseRecordArray<RawVapurIskele>(rawPayload, rawVapurIskeleSchema);
+    const {valid, droppedCount} = parseRecordArray<RawVapurIskele>(rawPayload, rawVapurIskeleSchema);
+    const rawCount = Array.isArray(rawPayload) ? rawPayload.length : valid.length + droppedCount;
     const collection = normalizeToValidatedGeoJson(valid);
     const points: MapPoint[] = [];
 
@@ -306,5 +345,5 @@ export const adaptVapurPayload = (rawPayload: unknown): MapPoint[] => {
         );
     }
 
-    return deduplicateMapPoints(points);
+    return finalizeAdaptedPoints(rawCount, droppedCount, valid.length, points).points;
 };

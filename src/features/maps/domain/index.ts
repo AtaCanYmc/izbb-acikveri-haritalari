@@ -10,3 +10,6 @@ export * from '../utils/viewportBounds.ts';
 export * from '../utils/mapPerformance.ts';
 export * from './districtComparison.ts';
 export * from './routePlanner.ts';
+export * from '../engines/mapEngine.ts';
+export * from '../engines/leafletMapEngine.ts';
+export * from '../engines/mapLibreMapEngine.ts';

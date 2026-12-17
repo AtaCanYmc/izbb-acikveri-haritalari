@@ -9,4 +9,5 @@ export * from '../services/mapDataAdapter.ts';
 export * from '../services/mapDataLoaders.ts';
 export * from '../services/ckanDiscovery.ts';
 export * from '../services/realtimeTransit.ts';
+export * from '../services/dataHealth.ts';
 export * from '../utils/offlineCache.ts';

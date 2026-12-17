@@ -56,8 +56,8 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### Data Health & MapEngine Unification (P0)
 
-- [ ] **Data Health Panel:** Track and display per-dataset valid-record ratio, dropped/invalid coordinate count, missing-location breakdown, staleness age, and last successful sync timestamp across all 42 datasets.
-- [ ] **Unified `MapEngine` Interface:** Extract a shared `MapEngine` contract (`addLayer`, `removeLayer`, `setView`, `fitBounds`) so Leaflet (standard markers/popups) and MapLibre GL (vector tiles, heatmaps, dense GIS) share state cleanly without duplicating logic.
+- [x] **Data Health Panel:** Track and display per-dataset valid-record ratio, dropped/invalid coordinate count, missing-location breakdown, staleness age, and last successful sync timestamp across all 42 datasets.
+- [x] **Unified `MapEngine` Interface:** Extract a shared `MapEngine` contract (`addLayer`, `removeLayer`, `setView`, `fitBounds`) so Leaflet (standard markers/popups) and MapLibre GL (vector tiles, heatmaps, dense GIS) share state cleanly without duplicating logic.
 
 ### Advanced GIS & Layer Composition (P1)
 
