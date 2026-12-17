@@ -73,6 +73,19 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ---
 
+### UI/UX Redesign — Professional GIS Workspace (P0–P1)
+
+A phased redesign that preserves every route, dataset, API integration and export. Design rules live in [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+
+- [x] **Phase A — Design system foundation:** semantic tokens for light, dark and high-contrast themes, a z-index and motion scale, `prefers-reduced-motion`, self-hosted Inter, and `src/components/ui` primitives (accessible `Dialog` with focus trap). Dead `tailwind.config.js`, `App.css` and the unused `leaflet-easyprint` dependency removed.
+- [x] **Phase B — Map workspace:** category-coloured markers with type glyphs for all 42 maps, inline selected state, a grouped right-edge control stack (zoom, fit to data, locate), fit-to-data on load, no duplicate popup, and map-level loading, error and empty states.
+- [ ] **Phase C — Feature details & mobile sheet:** detail panel with category, source, last sync and copyable coordinates; a snap-point bottom sheet on mobile, with the map visible by default.
+- [ ] **Phase D — App shell:** collapsible navigation rail, decomposed sidebar (filters, layers popover, point list), searchable map switcher (Ctrl/Cmd+K), recently viewed maps, and a lighter home page.
+- [ ] **Phase E — Data explorer & analysis:** dataset explorer (source, formats, record count, last sync) and Platform Hub tools as panel views; all modals moved to the shared `Dialog`.
+- [ ] **Phase F — Map state & vector parity:** optional `lat`/`lng`/`z` URL state, MapLibre selection, clusters, theme switching without a remount and PNG export, themed toasts, and a legend.
+
+---
+
 ## Mid-Term Milestones: v2.2.0 — IndexedDB Offline, Boundaries & New Layers
 
 ### Storage, Offline & Vector Boundaries (P2)
