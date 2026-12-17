@@ -32,16 +32,16 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 | Stage | Milestone Focus | Target | Priority |
 | --- | --- | --- | --- |
-| 1 | API error handling, schema validation, and coordinate hygiene | v1.2.0 | P0 |
-| 2 | Per-map data freshness, stale-source indicators, and attribution | v1.2.0 | P0 |
-| 3 | Map render-cycle optimization and mobile performance presets | v1.2.0 | P0 |
-| 4 | E2E testing, API integration tests, CI coverage, and Core Web Vitals | v1.2.0 | P1 |
+| 1 | `izmir-open-data-js` v2.4.0 upgrade, Map Data Adapter, and GeoJSON normalization | v1.2.0 | P0 |
+| 2 | API error handling, schema validation, coordinate hygiene, and JSONP/CORS checks | v1.2.0 | P0 |
+| 3 | Per-map data freshness, PWA cache vs. live data indicators, and attribution | v1.2.0 | P0 |
+| 4 | Map render-cycle optimization and mobile performance presets | v1.2.0 | P0 |
 | 5 | Multi-criteria filtering, map-list sync, and URL-shareable filter state | v1.2.0 | P1 |
-| 6 | Nearby services radius search and spatial distance queries | v1.3.0 | P1 |
-| 7 | Heatmaps and district-level density analysis | v1.3.0 | P1 |
-| 8 | Enhanced PWA offline resilience and emergency offline packs | v1.3.0 | P2 |
-| 9 | District comparison dashboard and open data analytics center | v2.0.0 | P2 |
-| 10 | Multi-stop route planning, real-time transit, and modular architecture | v2.0.0 | P2 |
+| 6 | E2E testing, SDK/API integration tests, CI coverage, and Core Web Vitals | v1.2.0 | P1 |
+| 7 | Nearby services radius search, spatial distance queries, and CKAN dataset discovery | v1.3.0 | P1 |
+| 8 | Heatmaps and district-level density analysis | v1.3.0 | P1 |
+| 9 | Enhanced PWA offline resilience and emergency offline packs | v1.3.0 | P2 |
+| 10 | District comparison dashboard, multi-stop routing, and modular platform architecture | v2.0.0 | P2 |
 
 > **Priority key:** `P0` = foundational reliability and performance; `P1` = high-impact product and quality upgrades; `P2` = platform expansion and next-phase architecture.
 
@@ -49,11 +49,19 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ## Near-Term Milestones: v1.2.0
 
+### `izmir-open-data-js` v2.4.0 Migration & GeoJSON Data Layer (P0)
+
+- [ ] Upgrade and pin `izmir-open-data-js` from `^1.0.0` to `^2.4.0` in `package.json` and `package-lock.json`, migrating off deep `dist/` type imports onto public SDK exports and service namespaces.
+- [ ] Refactor `mapDataLoaders.ts` and `mapPointBuilders.ts` into a dedicated **Map Data Adapter** layer (`izmir-open-data-js` → Map Data Adapter → Map Features → React Leaflet UI) so React components never depend on raw municipal API shapes.
+- [ ] Adopt the SDK's `toGeoJSON()` and `extractCoordinates()` utilities to standardize municipal coordinate formats (`ENLEM`/`BOYLAM`, `LokasyonX`/`LokasyonY`, `lat`/`lng`) and simplify per-dataset mappers.
+- [ ] Add automated unit tests guarding GeoJSON `[longitude, latitude]` vs. Leaflet `[latitude, longitude]` coordinate ordering across all adapters.
+- [ ] Verify browser-bundle compatibility for SDK JSONP/CORS fallbacks (CKAN endpoints) and validate all JSONP payloads before rendering.
+
 ### Data Reliability & Validation (P0)
 
-- [ ] Validate `izmir-open-data-js` API responses at runtime with schema validation (e.g., Zod) and improve graceful degradation during API outages.
+- [ ] Validate `izmir-open-data-js` API responses at runtime with schema validation (e.g., Zod) and manage API outages, timeouts, retries, and empty responses cleanly.
 - [ ] Detect and filter missing/invalid coordinates, malformed addresses, and duplicate location entries across all 36 datasets.
-- [ ] Display per-map last-updated timestamps along with live vs. cached/stale source status indicators.
+- [ ] Resolve PWA Service Worker cache vs. live data conflicts by displaying per-map last-updated timestamps, cache TTL validity, and explicit live vs. stale/cached source indicators.
 - [ ] Surface per-dataset open data license (CC BY 4.0) attribution and document API usage terms.
 
 ### Map Performance & Mobile Optimization (P0)
@@ -69,7 +77,7 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### Testing, Quality & Accessibility (P1)
 
-- [ ] Add Playwright end-to-end (E2E) tests, API integration tests, and interactive map component tests.
+- [ ] Add SDK/API integration tests (covering ESHOT, geographic datasets, and core map categories), interactive map component tests, and a Playwright end-to-end (E2E) suite.
 - [ ] Publish Vitest coverage reports and track Lighthouse / Core Web Vitals metrics in GitHub Actions CI.
 - [ ] Audit WCAG 2.2 AA compliance, improve screen reader announcements, and refine loading, empty, error, mobile filter drawer, and location permission states.
 
@@ -77,11 +85,12 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ## Mid-Term Milestones: v1.3.0
 
-### Geospatial Analysis & Nearby Services (P1)
+### Geospatial Analysis, Nearby Services & SDK Dataset Expansion (P1)
 
 - [ ] **Nearby Services:** List and sort municipal facilities by distance within a configurable radius of the user's location.
 - [ ] **Heatmaps & Density Analysis:** Visualize service distribution (parks, healthcare, culture, public services) by district with interactive heatmap layers.
 - [ ] **Spatial Queries:** Measure distances between points and list all services contained within a selected map area.
+- [ ] **CKAN & Service Namespace Expansion:** Leverage `izmir-open-data-js` v2.4.0 CKAN dataset search and newly exposed service namespaces to discover and add new map categories.
 
 ### Enhanced PWA & Offline Resilience (P2)
 
