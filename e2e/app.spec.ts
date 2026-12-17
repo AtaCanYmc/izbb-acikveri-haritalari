@@ -186,3 +186,98 @@ test.describe('Dataset explorer', () => {
         await expect(page.getByRole('dialog', {name: 'Veri Dışa Aktarımı'})).toBeVisible();
     });
 });
+
+test.describe('Map state and legend', () => {
+    const routePharmacies = (page: import('@playwright/test').Page) => page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPharmacies),
+    }));
+
+    test('writes the camera to the URL and restores it on reload', async ({page}) => {
+        await routePharmacies(page);
+        await page.goto('/?map=nobetci-eczaneler');
+        await expect(page.locator('.km-marker').first()).toBeVisible();
+        await expect(page).toHaveURL(/lat=\d+\.\d{5}&lng=\d+\.\d{5}&z=\d+/);
+
+        await page.getByRole('group', {name: 'Harita kontrolleri'}).getByRole('button', {name: 'Yakınlaştır'}).click();
+        await expect(page).toHaveURL(/z=\d+/);
+        const shared = new URL(page.url());
+        const zoom = shared.searchParams.get('z');
+
+        await page.goto(shared.pathname + shared.search);
+        await expect(page.locator('.km-marker').first()).toBeVisible();
+        // The fit-to-data step is skipped, so the shared camera survives the reload.
+        await page.waitForTimeout(600);
+        const reloaded = new URL(page.url());
+        expect(reloaded.searchParams.get('z')).toBe(zoom);
+        expect(reloaded.searchParams.get('lat')).toBe(shared.searchParams.get('lat'));
+        expect(reloaded.searchParams.get('lng')).toBe(shared.searchParams.get('lng'));
+    });
+
+    test('shows a legend for the active layer and its overlays', async ({page}) => {
+        await routePharmacies(page);
+        await page.goto('/?map=nobetci-eczaneler&heat=1');
+        const toggle = page.getByRole('button', {name: 'Gösterge'});
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        const legend = page.getByRole('list', {name: 'Harita göstergesi'});
+        await expect(legend).toContainText('Nöbetçi Eczaneler');
+        await expect(legend).toContainText('Seçili konum');
+        await expect(legend).toContainText('Yoğunluk');
+        await toggle.click();
+        await expect(legend).toBeHidden();
+    });
+
+    test('vector view keeps its map when the theme changes', async ({page}) => {
+        const workerErrors: string[] = [];
+        page.on('console', (message) => {
+            if (message.type() === 'error' && /worker/i.test(message.text())) workerErrors.push(message.text());
+        });
+        await routePharmacies(page);
+        // Minimal offline style; the real tile styles are not reachable in CI.
+        await page.route('**/tiles.openfreemap.org/styles/**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({version: 8, sources: {}, layers: [{id: 'bg', type: 'background', paint: {'background-color': '#dde3ea'}}]}),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
+        await sidebar.getByRole('button', {name: 'Raster'}).click();
+        const vector = page.getByRole('region', {name: 'Vektör harita görünümü (MapLibre GL)'});
+        await expect(vector.locator('canvas')).toBeVisible();
+        await expect(page).toHaveURL(/lat=/);
+
+        await vector.locator('canvas').evaluate((canvas) => {
+            (canvas as HTMLCanvasElement & {__keep?: boolean}).__keep = true;
+        });
+        await page.getByRole('navigation', {name: 'Uygulama gezinmesi'}).getByRole('button', {name: /temaya geç/}).click();
+        await page.waitForTimeout(300);
+        const kept = await vector.locator('canvas').evaluate((canvas) => Boolean((canvas as HTMLCanvasElement & {__keep?: boolean}).__keep));
+        expect(kept).toBe(true);
+        // MapLibre's worker must load from the bundle, or no data layer is drawn.
+        await page.waitForTimeout(1000);
+        expect(workerErrors).toEqual([]);
+    });
+});
+
+test('switching to the vector view right after load raises no page error', async ({page}) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPharmacies),
+    }));
+    await page.route('**/tiles.openfreemap.org/styles/**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({version: 8, sources: {}, layers: [{id: 'bg', type: 'background', paint: {'background-color': '#dde3ea'}}]}),
+    }));
+    await page.goto('/?map=nobetci-eczaneler');
+    await expect(page.locator('.km-marker').first()).toBeVisible();
+    await page.getByRole('complementary', {name: 'Harita kontrol paneli'}).getByRole('button', {name: 'Raster'}).click();
+    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(errors).toEqual([]);
+});

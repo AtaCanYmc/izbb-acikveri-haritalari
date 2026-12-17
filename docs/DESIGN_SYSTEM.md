@@ -64,6 +64,13 @@ Leaflet panes render inside a `z-0` map wrapper, so they always stay below this 
 
 Every modal (download, CKAN catalogue, API docs, analysis hub, dataset information, map switcher) is built on `Dialog`. Do not add a hand-rolled overlay: focus trap, Escape, focus return and scroll lock come from `Dialog`. Tabs inside a dialog use `role="tablist"` with arrow, Home and End keys, as in `PlatformHubModal`.
 
+## Map workspace
+
+- **Camera in the URL.** `lat`, `lng` and `z` mirror the camera ([`mapViewUrl.ts`](../src/features/maps/utils/mapViewUrl.ts), [`useMapViewUrl.ts`](../src/features/maps/hooks/useMapViewUrl.ts)) with a debounced `replaceState`. A link with a valid view opens there and skips the first fit-to-data; switching maps clears it. Both engines read and write it.
+- **Legend.** [`MapLegend.tsx`](../src/features/maps/components/MapLegend.tsx) sits bottom-right, open by default from `md` up. It lists only what is drawn: the layer, selection and clusters, plus the user location, nearby radius, heatmap, route and measurement when they are on. Swatch colours mirror the overlay styles in `mapEngine.ts`; change both together.
+- **Notifications.** Use `toast` from `react-hot-toast`; [`AppToaster`](../src/components/ui/AppToaster.tsx) styles it with tokens, so toasts follow the light, dark and high-contrast themes.
+- **Vector view.** `VectorMapView` is created once; a theme change swaps the style (`setStyle(..., {diff: false})`) and re-adds the data layers on `style.load`. MapLibre's worker is set explicitly with `setWorkerUrl` from a `?url` import, because the bundled module cannot find it on its own.
+
 ## Map markers
 
 [`src/components/map/mapIcons.tsx`](../src/components/map/mapIcons.tsx) draws markers as Leaflet `divIcon`s:

@@ -1,7 +1,9 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {getMapDefinitionById} from "../config/mapRegistry.ts";
+import {MAP_VIEW_PARAMS} from "../utils/mapViewUrl.ts";
 
-const MAP_QUERY_PARAM = 'map';
+export const MAP_QUERY_PARAM_NAME = 'map';
+const MAP_QUERY_PARAM = MAP_QUERY_PARAM_NAME;
 
 const readMapIdFromUrl = () => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -10,6 +12,10 @@ const readMapIdFromUrl = () => {
 
 const writeMapIdToUrl = (mapId: string | null) => {
     const searchParams = new URLSearchParams(window.location.search);
+    // A camera position belongs to the map it was taken on.
+    if (mapId !== searchParams.get(MAP_QUERY_PARAM)) {
+        MAP_VIEW_PARAMS.forEach((key) => searchParams.delete(key));
+    }
     if (mapId) {
         searchParams.set(MAP_QUERY_PARAM, mapId);
     } else {

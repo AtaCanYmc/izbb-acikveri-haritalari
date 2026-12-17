@@ -123,7 +123,7 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Harita Kontrolleri ve Durumları:** Sağ kenarda tek kontrol grubu (yakınlaştır/uzaklaştır, tüm noktaları göster, konumuma git); harita ilk yüklemede veri kapsamına sığdırılır. Yükleniyor, hata (tekrar dene + kaynak bağlantısı) ve filtre sonucu boş durumları doğrudan harita üzerinde gösterilir.
 - **Dinamik Karo Katmanı:** Açık ve koyu tema geçişine duyarlı CARTO raster karo entegrasyonu.
 - **Kullanıcı Konumu:** Tarayıcı Geolocation API üzerinden koordinat tespiti; harita kullanıcı istediğinde konuma gider, izin yoksa bildirim gösterilir.
-- **Gelişmiş Filtreleme ve URL Paylaşımı:** İlçe, mahalle, kategori/rozet ve harita görünüm alanına göre eş zamanlı çoklu filtreleme, anlık sonuç sayısı (`aria-live="polite"`) ve tek tıkla kopyalanabilir URL filtre durumu.
+- **Gelişmiş Filtreleme ve URL Paylaşımı:** İlçe, mahalle, kategori/rozet ve harita görünüm alanına göre eş zamanlı çoklu filtreleme, anlık sonuç sayısı (`aria-live="polite"`) ve tek tıkla kopyalanabilir URL filtre durumu. Bağlantı, harita konumunu ve yakınlaştırmayı da taşır (`lat`, `lng`, `z`).
 - **Coğrafi Analiz ve Yakınımdaki Hizmetler:** Ayarlanabilir yarıçapta (`1–25 km`) mesafe sıralamalı yakınımdaki hizmetler, etkileşimli Canvas ısı haritası, ilçe bazlı yoğunluk dağılımı ve iki nokta arası mesafe ölçümü.
 - **CKAN Veri Kataloğu Keşfi:** `izmir-open-data-js` v2.4.0 CKAN API entegrasyonu ile İzmir Açık Veri Portalı veri setlerini uygulama içinden arama.
 - **Veri Dışa Aktarma:** Seçili harita verilerini PNG ekran görüntüsü, GeoJSON, CSV, JSON veya tek dosyalık çevrimdışı HTML harita formatında indirme.
