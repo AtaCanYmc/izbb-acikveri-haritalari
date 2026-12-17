@@ -14,7 +14,7 @@ export const LocationPermissionWarning = ({isVisible, onClose, onRetry, isDarkMo
     }
 
     return (
-        <div className="absolute top-20 left-4 right-4 md:left-auto md:right-8 md:w-80 z-[2000] animate-in fade-in slide-in-from-top-4">
+        <div className="absolute top-20 left-4 right-4 md:left-auto md:right-8 md:w-80 z-(--z-popover) animate-in fade-in slide-in-from-top-4">
             <div className={clsx(
                 'backdrop-blur-md p-5 rounded-2xl shadow-xl relative transition-colors border',
                 isDarkMode

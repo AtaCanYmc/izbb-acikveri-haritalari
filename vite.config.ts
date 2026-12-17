@@ -26,6 +26,7 @@ export default defineConfig({
             registerType: 'autoUpdate',
             includeAssets: ['favicon/favicon.ico', 'favicon/apple-touch-icon.png', 'favicon/favicon.svg'],
             workbox: {
+                globPatterns: ['**/*.{js,css,html,woff2}'],
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/openapi\.izmir\.bel\.tr\/api\/.*/i,

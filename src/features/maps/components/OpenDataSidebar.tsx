@@ -1122,7 +1122,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         <aside
             aria-label="Harita kontrol paneli"
             className={clsx(
-                'fixed md:relative z-[1010] h-full border-r transition-[width,transform] duration-200 ease-out flex flex-col overflow-hidden',
+                'fixed md:relative z-(--z-panel) h-full border-r transition-[width,transform] duration-200 ease-out flex flex-col overflow-hidden',
                 isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200',
                 isSidebarOpen
                     ? 'w-[320px] sm:w-[360px] md:w-[380px] translate-x-0'

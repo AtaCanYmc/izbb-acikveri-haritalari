@@ -93,7 +93,7 @@ export const NetworkAndPwaStatus = ({isDarkMode}: { isDarkMode: boolean }) => {
         <div
             role="status"
             aria-live="polite"
-            className="fixed top-3 left-1/2 -translate-x-1/2 z-[2100] flex flex-col items-center gap-2 pointer-events-none px-3"
+            className="fixed top-3 left-1/2 -translate-x-1/2 z-(--z-toast) flex flex-col items-center gap-2 pointer-events-none px-3"
         >
             {!isOnline && (
                 <div className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold">

@@ -50,7 +50,7 @@ const DesktopSidebarToggleButton = ({
             onClick={onToggle}
             aria-label={isSidebarOpen ? 'Yan paneli daralt' : 'Yan paneli genişlet'}
             className={clsx(
-                'absolute top-4 z-[1002] h-11 w-11 rounded-xl shadow-lg border transition-all duration-200 hidden md:flex items-center justify-center min-h-[44px] min-w-[44px]',
+                'absolute top-4 z-(--z-map-controls) h-11 w-11 rounded-xl shadow-lg border transition-all duration-200 hidden md:flex items-center justify-center min-h-[44px] min-w-[44px]',
                 isDarkMode
                     ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50',
@@ -78,7 +78,7 @@ const MobileFloatingHeader = ({
     const catConfig = category ? getCategoryConfig(category) : null;
 
     return (
-        <div className="md:hidden fixed top-3 inset-x-3 z-[1002] flex items-center justify-between gap-2 pointer-events-none">
+        <div className="md:hidden fixed top-3 inset-x-3 z-(--z-map-controls) flex items-center justify-between gap-2 pointer-events-none">
             {/* Back button */}
             <button
                 type="button"
@@ -135,7 +135,7 @@ const LoadingOverlay = ({isVisible, isDarkMode}: { isVisible: boolean; isDarkMod
 
     return (
         <div className={clsx(
-            'absolute inset-0 z-[1001] backdrop-blur-xs flex flex-col items-center justify-center gap-3 transition-opacity',
+            'absolute inset-0 z-(--z-map-overlay) backdrop-blur-xs flex flex-col items-center justify-center gap-3 transition-opacity',
             isDarkMode ? 'bg-slate-950/60 text-slate-300' : 'bg-white/70 text-slate-700'
         )}>
             <div className="w-10 h-10 border-3 border-sky-600 border-t-transparent rounded-full animate-spin" />
@@ -422,7 +422,7 @@ export const OpenDataMapPage = ({
             {/* Mobile Sidebar Backdrop Overlay */}
             <div
                 className={clsx(
-                    'md:hidden fixed inset-0 z-[1005] transition-opacity duration-200',
+                    'md:hidden fixed inset-0 z-(--z-panel-backdrop) transition-opacity duration-200',
                     isSidebarOpen
                         ? 'opacity-100 pointer-events-auto bg-slate-950/50 backdrop-blur-xs'
                         : 'opacity-0 pointer-events-none'
