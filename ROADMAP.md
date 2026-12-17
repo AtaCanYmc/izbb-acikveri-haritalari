@@ -1,125 +1,98 @@
 # Roadmap
 
-This roadmap tracks engineering milestones, data reliability improvements, geospatial features, and architectural goals for **Izmir Open Data Maps** as it evolves into an interactive civic geospatial and urban analytics platform.
+This roadmap tracks engineering milestones, data reliability improvements, geospatial analytics, and platform growth for **Izmir Open Data Maps** as it evolves into **Izmir Urban Intelligence** — an open civic GIS and urban analytics platform.
 
 ---
 
-## Completed Releases
+## Completed Releases (`v1.0.0` – `v2.0.0`)
 
-### v1.0.0 — Core Map Platform
+### v1.0.0 & v1.1.0 — Core Platform, WebWorker Clustering & Accessibility
 
-- [x] Integration of 36 distinct municipal datasets from the Izmir Open Data Portal via `izmir-open-data-js`.
-- [x] Marker clustering with `leaflet.markercluster` for dense coordinate points.
-- [x] Dynamic tile layers supporting light and dark modes, defaulting to free OpenStreetMap tiles with optional CARTO Basemaps API key support.
-- [x] Progressive Web App (PWA) configuration with offline asset caching and installation prompt.
-- [x] Client-side dataset export capabilities in PNG, GeoJSON, CSV, JSON, and standalone offline HTML formats.
-- [x] User geolocation tracking with permission-based location centering.
-- [x] Automated CI quality workflow covering ESLint, TypeScript type checks, and Vitest unit suites.
+- [x] Integration of municipal datasets from the Izmir Open Data Portal via `izmir-open-data-js`.
+- [x] Marker clustering (`leaflet.markercluster`), WebWorker grid clustering (>2,000 points), and viewport coordinate bounding.
+- [x] Dynamic light/dark tile layers (free OpenStreetMap default + optional CARTO Basemaps) and WCAG 2.1 AAA high-contrast theme.
+- [x] PWA installation prompt, keyboard drawer navigation, transit routing links, and client-side export (PNG, GeoJSON, CSV, JSON, offline HTML).
+- [x] Automated CI quality workflow (ESLint, TypeScript, Vitest) and Dependabot auto-merge.
 
-### v1.1.0 — Performance, Caching & Accessibility (Current Release)
+### v1.2.0 — SDK v2.4.0 Migration, Zod Reliability, Filtering & E2E Foundation
 
-- [x] Migrate heavy layer clustering to WebWorker processing for datasets exceeding 2,000 coordinates.
-- [x] Implement viewport-based coordinate bounding to avoid rendering off-screen markers.
-- [x] Add frequency-aware offline dataset caching (`localStorage`, 6-hour TTL) for frequently viewed municipal categories.
-- [x] Full keyboard navigation support for the map marker list drawer.
-- [x] High-contrast accessibility themes meeting WCAG 2.1 AAA contrast ratios.
-- [x] Route calculation and transit link suggestions to selected locations.
-- [x] Automated dependency updates with Dependabot and auto-merge CI workflows.
+- [x] Upgraded `izmir-open-data-js` to `^2.4.0` with a dedicated **Map Data Adapter** (`toGeoJSON()`, `extractCoordinates()`), Zod runtime validation, `(0, 0)`/corrupt coordinate filtering, address sanitization, deduplication, and timeout/retry resilience.
+- [x] Per-map data freshness indicators (`Canlı Veri` / `Önbellek` / `Çevrimdışı`), `NetworkFirst` Workbox API caching, and per-dataset **CC BY 4.0** attribution.
+- [x] React/Leaflet render optimizations (`React.memo`, incremental selection icon updates, lazy-loaded map/modal chunks, mobile render preset).
+- [x] Multi-criteria simultaneous filtering (district, neighborhood, badge), map ↔ list viewport sync, URL-shareable filter state, and WCAG 2.2 AA `aria-live="polite"` announcements.
+- [x] SDK integration tests, React component tests, Playwright E2E suite, `@vitest/coverage-v8` CI reporting, and Lighthouse / Core Web Vitals CI checks.
+
+### v1.3.0 & v2.0.0 — Geospatial Analysis, Platform Hub, Vector Tiles & Hardening
+
+- [x] Expanded catalog to **42 municipal datasets** (single-source `TOTAL_MAP_COUNT` across UI, SEO, and Vite build) + CKAN Open Data Catalog search.
+- [x] Nearby Services radius search (`1–25 km`), Canvas heatmap layer, district density breakdown, and point-to-point distance measurement.
+- [x] Configurable cache TTL (`1h / 6h / 24h`), explicit online/offline status & Service Worker update prompt, and protected **Emergency Offline Packs**.
+- [x] Security hardening: `npm audit` CI gate (0 vulnerabilities), referrer policy & CSP documentation in `SECURITY.md`, and automated static `noopener noreferrer` link audit.
+- [x] **Platform Hub:** District Comparison Dashboard (with TÜİK 30-district per-100k population ratios), Multi-Stop Route Planner (nearest-neighbor optimizer + Google Maps multi-waypoint export), Open Data Analytics Center, and Real-Time ESHOT & BİSİM transit feeds.
+- [x] Lazy-loaded **MapLibre GL** vector tile mode (`Raster / Vektör` toggle), three-layer architecture barrels (`data/`, `domain/`, `components/`), and theme-aware Light/Dark SVG architecture diagrams.
 
 ---
 
-## Priority Overview
+## Upcoming Priority Overview (`v2.1.0` – `v3.0.0`)
 
 | Stage | Milestone Focus | Target | Priority |
 | --- | --- | --- | --- |
-| 1 | `izmir-open-data-js` v2.4.0 upgrade, Map Data Adapter, and GeoJSON normalization | v1.2.0 | P0 |
-| 2 | API error handling, schema validation, coordinate hygiene, and JSONP/CORS checks | v1.2.0 | P0 |
-| 3 | Per-map data freshness, PWA cache vs. live data indicators, and attribution | v1.2.0 | P0 |
-| 4 | Map render-cycle optimization and mobile performance presets | v1.2.0 | P0 |
-| 5 | Multi-criteria filtering, map-list sync, and URL-shareable filter state | v1.2.0 | P1 |
-| 6 | E2E testing, SDK/API integration tests, CI coverage, and Core Web Vitals | v1.2.0 | P1 |
-| 7 | Nearby services radius search, spatial distance queries, and CKAN dataset discovery | v1.3.0 | P1 |
-| 8 | Heatmaps and district-level density analysis | v1.3.0 | P1 |
-| 9 | Enhanced PWA offline resilience and emergency offline packs | v1.3.0 | P2 |
-| 10 | District comparison dashboard, multi-stop routing, and modular platform architecture | v2.0.0 | P2 |
+| 1 | Live Data Health Panel (valid-record %, dropped coordinates, staleness) | v2.1.0 | P0 |
+| 2 | Unified `MapEngine` abstraction cleanly separating Leaflet & MapLibre GL | v2.1.0 | P0 |
+| 3 | Multi-layer overlay composition (e.g., disaster + hospitals + fire + density) | v2.1.0 | P1 |
+| 4 | Isochrone / accessibility analysis (5, 10, 15 min reachable areas) | v2.1.0 | P1 |
+| 5 | Global cross-map search, user favorites, and draggable mobile bottom sheets | v2.1.0 | P1 |
+| 6 | Clean prerendered SEO routes (`/harita/<slug>`) + coordinate/zoom URL state | v2.1.0 | P1 |
+| 7 | IndexedDB cache migration, region-selective offline tiles & API/tile offline test matrix | v2.2.0 | P2 |
+| 8 | Administrative boundary vectors (district/neighborhood GeoJSON/TopoJSON) & polygon area tool | v2.2.0 | P2 |
+| 9 | Verified municipal layer expansion (ESHOT/Metro/Tram/İZBAN, air quality, parks, bike paths) & time-series snapshots | v2.2.0 | P2 |
+| 10 | Bilingual English docs (`README.en.md`), community onboarding & multi-city Urban Intelligence ecosystem | v3.0.0 | P2 |
 
-> **Priority key:** `P0` = foundational reliability and performance; `P1` = high-impact product and quality upgrades; `P2` = platform expansion and next-phase architecture.
-
----
-
-## Near-Term Milestones: v1.2.0
-
-### `izmir-open-data-js` v2.4.0 Migration & GeoJSON Data Layer (P0)
-
-- [x] Upgrade and pin `izmir-open-data-js` from `^1.0.0` to `^2.4.0` in `package.json` and `package-lock.json`, migrating off deep `dist/` type imports onto public SDK exports and service namespaces.
-- [x] Refactor `mapDataLoaders.ts` and `mapPointBuilders.ts` into a dedicated **Map Data Adapter** layer (`izmir-open-data-js` → Map Data Adapter → Map Features → React Leaflet UI) so React components never depend on raw municipal API shapes.
-- [x] Adopt the SDK's `toGeoJSON()` and `extractCoordinates()` utilities to standardize municipal coordinate formats (`ENLEM`/`BOYLAM`, `LokasyonX`/`LokasyonY`, `lat`/`lng`) and simplify per-dataset mappers.
-- [x] Add automated unit tests guarding GeoJSON `[longitude, latitude]` vs. Leaflet `[latitude, longitude]` coordinate ordering across all adapters.
-- [x] Verify browser-bundle compatibility for SDK JSONP/CORS fallbacks (CKAN endpoints) and validate all JSONP payloads before rendering.
-
-### Data Reliability & Validation (P0)
-
-- [x] Validate `izmir-open-data-js` API responses at runtime with schema validation (Zod) and manage API outages, timeouts, retries, and empty responses cleanly.
-- [x] Detect and filter missing/invalid coordinates, malformed addresses, and duplicate location entries across all 36 datasets.
-- [x] Resolve PWA Service Worker cache vs. live data conflicts by displaying per-map last-updated timestamps, cache TTL validity, and explicit live vs. stale/cached source indicators.
-- [x] Surface per-dataset open data license (CC BY 4.0) attribution and document API usage terms.
-
-### Map Performance & Mobile Optimization (P0)
-
-- [x] Reduce unnecessary React re-renders during map pan, zoom, and filter state changes.
-- [x] Load heavy map layers on demand and introduce a lightweight map rendering preset for mobile devices.
-
-### Advanced Search, Filtering & Shareable State (P1)
-
-- [x] Multi-criteria simultaneous filtering by district (*ilçe*), neighborhood (*mahalle*), and category with live result counts.
-- [x] Synchronize visible map bounds with the sidebar list view.
-- [x] Persist active filters and search queries in URL query parameters (extending `useMapQueryParam`) for shareable links.
-
-### Testing, Quality & Accessibility (P1)
-
-- [x] Add SDK/API integration tests (covering ESHOT, geographic datasets, and core map categories), interactive map component tests, and a Playwright end-to-end (E2E) suite.
-- [x] Publish Vitest coverage reports and track Lighthouse / Core Web Vitals metrics in GitHub Actions CI.
-- [x] Audit WCAG 2.2 AA compliance, improve screen reader announcements, and refine loading, empty, error, mobile filter drawer, and location permission states.
+> **Priority key:** `P0` = core platform architecture & data transparency; `P1` = high-impact GIS analysis, discovery & SEO growth; `P2` = deep offline storage, new datasets & ecosystem expansion.
 
 ---
 
-## Mid-Term Milestones: v1.3.0
+## Next Release: v2.1.0 — Data Health, Unified MapEngine & Multi-Layer GIS
 
-### Geospatial Analysis, Nearby Services & SDK Dataset Expansion (P1)
+### Data Health & MapEngine Unification (P0)
 
-- [x] **Nearby Services:** List and sort municipal facilities by distance within a configurable radius of the user's location.
-- [x] **Heatmaps & Density Analysis:** Visualize service distribution (parks, healthcare, culture, public services) by district with interactive heatmap layers.
-- [x] **Spatial Queries:** Measure distances between points and list all services contained within a selected map area.
-- [x] **CKAN & Service Namespace Expansion:** Leverage `izmir-open-data-js` v2.4.0 CKAN dataset search and newly exposed service namespaces to discover and add new map categories.
+- [ ] **Data Health Panel:** Track and display per-dataset valid-record ratio, dropped/invalid coordinate count, missing-location breakdown, staleness age, and last successful sync timestamp across all 42 datasets.
+- [ ] **Unified `MapEngine` Interface:** Extract a shared `MapEngine` contract (`addLayer`, `removeLayer`, `setView`, `fitBounds`) so Leaflet (standard markers/popups) and MapLibre GL (vector tiles, heatmaps, dense GIS) share state cleanly without duplicating logic.
 
-### Enhanced PWA & Offline Resilience (P2)
+### Advanced GIS & Layer Composition (P1)
 
-- [x] Persist last successful API responses with configurable cache TTL and clear stale-while-revalidate messaging.
-- [x] Add an explicit online/offline status indicator and a Service Worker update prompt.
-- [x] Package earthquake and emergency gathering zones as dedicated offline data packs.
+- [ ] **Multi-Layer Overlay Composition:** Allow combining complementary layers on one canvas (e.g., emergency gathering zones + hospitals + fire stations + district population density) with explicit scope/freshness disclaimers noting results are informational, not official emergency assessments.
+- [ ] **Isochrone / Accessibility Analysis:** Visualize 5-, 10-, and 15-minute reachable service zones from a selected location.
 
-### Security & Governance Hardening (P2)
+### Discovery, Personalization & SEO Growth (P1)
 
-- [x] Add automated `npm audit` checks to CI and evaluate Content Security Policy (CSP) and security headers.
-- [x] Audit all external links and exports for consistent safe-navigation attributes (`noopener`, `noreferrer`).
+- [ ] **Global Cross-Map Search:** Search locations across all 42 datasets from a single unified search bar.
+- [ ] **Favorites & Side-by-Side Comparison:** Let users bookmark frequently used locations locally and compare two districts side by side.
+- [ ] **Enhanced Mobile Map UX:** Add draggable bottom-sheet location cards optimized for one-handed mobile navigation.
+- [ ] **Clean Prerendered SEO Routes:** Support indexable per-map routes (`/harita/nobetci-eczaneler`, `/harita/hastaneler`, etc.) with map center coordinates and zoom persisted in shareable URLs.
 
 ---
 
-## Long-Term Vision: v2.0.0 — Izmir Open Data Platform
+## Mid-Term Milestones: v2.2.0 — IndexedDB Offline, Boundaries & New Layers
 
-Transition from a collection of standalone maps into an integrated **Interactive Civic GIS & Urban Analytics Platform**:
+### Storage, Offline & Vector Boundaries (P2)
 
-### Platform Modules (P2)
+- [ ] **IndexedDB Cache & Region-Selective Offline Downloads:** Migrate dataset persistence from `localStorage` to IndexedDB, support downloading map tiles for selected Izmir regions, and test API data offline availability independently from map tile offline availability.
+- [ ] **Administrative Boundaries & Polygon Area Tool:** Add GeoJSON/TopoJSON district and neighborhood boundary overlays alongside interactive polygon drawing with area calculation.
+- [ ] **Time-Series & Historical Snapshots:** Store and compare periodic snapshots for dynamic datasets (parking occupancy, air quality, transit).
 
-- [x] **District Comparison Dashboard:** Compare Izmir districts by facility counts, service diversity, and per-capita ratios (integrating open population datasets).
-- [x] **Multi-Stop Route Planner:** Allow users to select multiple points of interest and build custom civic or sightseeing itineraries.
-- [x] **Open Data Analytics Center:** Pair map layers with charts, summary statistics, dataset freshness catalogs, and bulk download tools.
-- [x] **Real-Time Municipal Transit Feeds:** Integrate live ESHOT bus arrival times and BISIM bike rental availability.
+### Verified Dataset Expansion & Community Growth (P2)
 
-### Architecture & Rendering Evolution (P2)
+- [ ] **New Municipal Datasets (license & coordinate audited):** ESHOT stops/routes, Metro/Tram/İZBAN stations & transfer hubs, air quality sensors, parks/green spaces, bike paths, and social/playground facilities where authoritative open data sources exist.
+- [ ] **Bilingual Docs & Open Source Community:** Add English documentation (`README.en.md`), `good first issue` templates, GitHub Discussions, and SDK + map integration recipes for universities, civic NGOs, and developers.
 
-- [x] Migrate to vector tiles via MapLibre GL for client-side styled map rendering.
-- [x] Enforce a modular three-layer architecture — **Data Layer** (API, cleaning, validation, caching), **Business Layer** (filtering, spatial analysis, routing), and **Presentation Layer** (map, charts, UI) — so new datasets plug in without modifying core components.
+---
+
+## Long-Term Vision: v3.0.0 — Izmir Urban Intelligence & Multi-City Ecosystem
+
+- [ ] **Complementary Ecosystem Architecture:** Evolve `izmir-open-data-js` (SDK/data layer), `izbb-acikveri-haritalari` (citizen map platform), and an optional `izmir-spatial-analytics` research module as loosely coupled projects.
+- [ ] **Multi-City Common GeoJSON Schema:** Standardize domain schemas (Health, Transport, Culture, Disaster, Environment) to support separate expansion adapters for other Turkish metropolitan municipalities (İstanbul İBB, Ankara ABB, Antalya) while preserving the İzmir platform identity.
+- [ ] **Privacy-Friendly Product Metrics:** Track high-level platform adoption (monthly active usage, popular categories, search/export counts, PWA installs, data accuracy rates) without storing sensitive user location history.
 
 ---
 

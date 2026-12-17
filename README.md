@@ -126,7 +126,8 @@ Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Veri Güncelliği ve Atıf:** Her haritada canlı/önbellek/çevrimdışı kaynak göstergesi, son güncelleme zamanı, manuel yenileme ve veri seti bazlı **CC BY 4.0** kaynak bağlantısı.
 - **Performans ve Mobil Optimizasyon:** İsteğe bağlı (`React.lazy`) harita ve dışa aktarım yüklemesi, WebWorker kümeleme ve mobil cihazlar için hafifletilmiş harita render ön ayarı.
 - **Platform Merkezi (v2.0):** TÜİK ilçe nüfus verileriyle **İlçe Karşılaştırma**, nearest-neighbor optimizasyonlu **Çoklu Rota Planlayıcı**, **Açık Veri Analiz Merkezi**, **Canlı ESHOT & BİSİM** akışları ve kalıcı **Afet Çevrimdışı Paketi**.
-- **Vektör Harita Desteği:** İsteğe bağlı (`React.lazy`) **MapLibre GL** vektör karo motoru ile Raster/Vektör geçişi.
+- **Harita Motoru Ayrımı (Leaflet & MapLibre GL):** Standart harita ve işaretçi kümeleri için **Leaflet 1.9** (WebWorker destekli), yüksek yoğunluklu vektör karo görünümleri için ise isteğe bağlı (`React.lazy`) **MapLibre GL** motoru kullanılır.
+- **Tek Kaynak Katman Yönetimi:** `mapRegistry.ts` üzerinden türetilen `TOTAL_MAP_COUNT` (42 katman) ve `TOTAL_CATEGORY_COUNT` değerleri arayüz, SEO meta etiketleri, `index.html` ve PWA manifestinde tek kaynaktan beslenir.
 - **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme, ayarlanabilir TTL `1/6/24 saat`, çevrimiçi/çevrimdışı durum çubuğu ve Service Worker güncelleme bildirimi).
 
 ---
@@ -203,8 +204,8 @@ npm run test:coverage -- --run
 # Playwright E2E testlerini çalıştır
 npm run test:e2e
 
-# Üretim derlemesi oluştur
-npm run build
+# Tüm yerel CI kontrollerini tek komutla çalıştır (lint + type-check + coverage + audit + build + e2e)
+make verify
 ```
 
 ---
@@ -215,7 +216,7 @@ GitHub Actions üzerinde çalışan otomatik iş akışları:
 
 1. **Code Quality (`.github/workflows/quality.yml`):**
    - Her `push` ve `pull_request` tetiklemesinde çalışır.
-   - ESLint, TypeScript `type-check`, Vitest kapsam (coverage) raporu, üretim derlemesi, Playwright E2E testleri ve Lighthouse Core Web Vitals denetimlerini çalıştırır.
+   - ESLint, TypeScript `type-check`, `npm audit` güvenlik denetimi, Vitest kapsam (coverage) raporu, üretim derlemesi, Playwright E2E testleri ve Lighthouse Core Web Vitals denetimlerini çalıştırır.
 
 2. **Deploy (`.github/workflows/deploy.yml`):**
    - `main` dalına birleştirilen değişikliklerde derleme çıktısını otomatik olarak GitHub Pages ortamına dağıtır.
