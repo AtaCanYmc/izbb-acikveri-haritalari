@@ -551,6 +551,8 @@ export const mapRegistry: MapDefinition[] = [
     },
 ];
 
+export const TOTAL_MAP_COUNT = mapRegistry.length;
+export const TOTAL_CATEGORY_COUNT = new Set(mapRegistry.map((map) => map.category)).size;
 export const defaultMapId = mapRegistry[0].id;
 
 export const getMapDefinitionById = (mapId: string | null) => {

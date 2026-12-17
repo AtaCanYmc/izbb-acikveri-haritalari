@@ -1,6 +1,6 @@
 # İzmir Açık Veri Harita Atlası
 
-> İzmir Büyükşehir Belediyesi Açık Veri Portalı (acikveri.bizizmir.com) API servisleri ile entegre çalışan, 36 farklı belediye katmanını sunan bağımsız, açık kaynak kentsel harita platformu.
+> İzmir Büyükşehir Belediyesi Açık Veri Portalı (acikveri.bizizmir.com) API servisleri ile entegre çalışan, 42 farklı belediye katmanını sunan bağımsız, açık kaynak kentsel harita platformu.
 
 ## Temel Bilgiler
 - Web Sitesi: https://izmirharitalari.atacanymc.com.tr
@@ -16,7 +16,7 @@
 - [Otoparklar](https://izmirharitalari.atacanymc.com.tr/?map=otoparklar): İzelman ve belediye otoparkları canlı doluluk oranları ve konumları.
 - [WiZmirNET](https://izmirharitalari.atacanymc.com.tr/?map=wizmirnet): İzmir genelindeki ücretsiz belediye Wi-Fi erişim noktaları.
 
-## Kategori Dağılımı (36 Harita Katmanı)
+## Kategori Dağılımı (42 Harita Katmanı)
 - Sağlık: Nöbetçi Eczaneler, Tüm Eczaneler, Hastaneler, Aile Sağlığı Merkezleri, Veterinerlikler
 - Ulaşım: Otopark Dolulukları, Vapur İskeleleri, Tren Garları, Taksi Durakları
 - Afet: Afet ve Acil Durum Toplanma Alanları

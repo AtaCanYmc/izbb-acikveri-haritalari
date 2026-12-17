@@ -8,6 +8,7 @@ import {LocationPermissionWarning} from '../components/LocationPermissionWarning
 import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
 import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
 import {SEOMetadata} from '../../../components/SEOMetadata.tsx';
+import {TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import {useMapQueryParam} from '../hooks/useMapQueryParam.ts';
 import {useOpenDataMapPage} from '../hooks/useOpenDataMapPage.ts';
 import {addRouteStop, calculateRouteSummary, removeRouteStop} from '../domain/routePlanner.ts';
@@ -325,8 +326,8 @@ export const OpenDataMapPage = ({
         return (
             <>
                 <SEOMetadata 
-                    title="İzmir Açık Veri Haritaları | 36 Canlı Şehir Haritası ve Nöbetçi Eczaneler" 
-                    description="İzmir Büyükşehir Belediyesi açık verileriyle nöbetçi eczaneler, afet toplanma alanları, canlı otopark dolulukları ve 36 şehir haritasını interaktif keşfedin."
+                    title={`İzmir Açık Veri Haritaları | ${TOTAL_MAP_COUNT} Canlı Şehir Haritası ve Nöbetçi Eczaneler`}
+                    description={`İzmir Büyükşehir Belediyesi açık verileriyle nöbetçi eczaneler, afet toplanma alanları, canlı otopark dolulukları ve ${TOTAL_MAP_COUNT} şehir haritasını interaktif keşfedin.`}
                     keywords="izmir açık veri, izmir harita atlası, nöbetçi eczaneler izmir, otopark doluluk, afet toplanma alanları, wizmirnet, belediye verileri"
                     url="https://izmirharitalari.atacanymc.com.tr/"
                 />

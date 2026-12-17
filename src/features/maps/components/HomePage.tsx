@@ -1,7 +1,7 @@
 import {useState, useMemo} from 'react';
 import {Search, X, Layers, Sun, Moon, Contrast, ArrowRight, ExternalLink, Activity, ShieldAlert, Car, Wifi} from 'lucide-react';
 import clsx from 'clsx';
-import {mapRegistry} from '../config/mapRegistry.ts';
+import {mapRegistry, TOTAL_CATEGORY_COUNT, TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
 import {searchMaps} from '../utils/searchUtils.ts';
 import {resolveAssetUrl} from '../../../utils/assetUtils.ts';
@@ -223,7 +223,7 @@ export const HomePage = ({
                                 </span>
                             </div>
                             <p className={clsx('text-xs hidden sm:block', isDarkMode ? 'text-slate-400' : 'text-slate-500')}>
-                                36 belediye açık veri katmanı ve anlık sorgulama
+                                {TOTAL_MAP_COUNT} belediye açık veri katmanı ve anlık sorgulama
                             </p>
                         </div>
                     </div>
@@ -234,7 +234,7 @@ export const HomePage = ({
                             isDarkMode ? 'bg-slate-900/80 border-slate-800 text-slate-300' : 'bg-slate-100/80 border-slate-200 text-slate-600'
                         )}>
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>36 Katman Çevrimiçi</span>
+                            <span>{TOTAL_MAP_COUNT} Katman Çevrimiçi</span>
                         </div>
 
                         <a
@@ -316,7 +316,7 @@ export const HomePage = ({
                                 'text-sm sm:text-base leading-relaxed max-w-2xl',
                                 isDarkMode ? 'text-slate-300' : 'text-slate-600'
                             )}>
-                                Sağlık kurumlarından otopark canlı doluluğuna, afet toplanma alanlarından WiZmirNET noktalarına kadar 36 belediye katmanını tek harita üzerinde anlık sorgulayın ve yol tarifi alın.
+                                Sağlık kurumlarından otopark canlı doluluğuna, afet toplanma alanlarından WiZmirNET noktalarına kadar {TOTAL_MAP_COUNT} belediye katmanını tek harita üzerinde anlık sorgulayın ve yol tarifi alın.
                             </p>
 
                             {/* Search Box */}
@@ -395,12 +395,12 @@ export const HomePage = ({
                                 </div>
                                 <div className="flex items-center gap-4 text-xs font-mono">
                                     <div className="flex flex-col items-center">
-                                        <span className="text-xl font-bold text-sky-600 dark:text-sky-400">36</span>
+                                        <span className="text-xl font-bold text-sky-600 dark:text-sky-400">{TOTAL_MAP_COUNT}</span>
                                         <span className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}>Veri Katmanı</span>
                                     </div>
                                     <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
                                     <div className="flex flex-col items-center">
-                                        <span className="text-xl font-bold text-teal-600 dark:text-teal-400">11</span>
+                                        <span className="text-xl font-bold text-teal-600 dark:text-teal-400">{TOTAL_CATEGORY_COUNT}</span>
                                         <span className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}>Kategori</span>
                                     </div>
                                     <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
@@ -718,7 +718,7 @@ export const HomePage = ({
                         </p>
                         <div className="flex items-center gap-2 font-mono text-[11px]">
                             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Sistem durumu: 36/36 Katman Aktif</span>
+                            <span>Sistem durumu: {TOTAL_MAP_COUNT}/{TOTAL_MAP_COUNT} Katman Aktif</span>
                         </div>
                     </div>
                 </div>

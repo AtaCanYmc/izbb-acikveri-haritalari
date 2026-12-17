@@ -1,6 +1,6 @@
 # İzmir Açık Veri Haritaları - Tam Veri Kataloğu
 
-> 36 Belediye açık veri katmanının tam listesi, açıklamaları ve açık veri portalı kaynakları.
+> 42 Belediye açık veri katmanının tam listesi, açıklamaları ve açık veri portalı kaynakları.
 
 ## Nöbetçi Eczaneler (Sağlık)
 - Harita URL: https://izmirharitalari.atacanymc.com.tr/?map=nobetci-eczaneler

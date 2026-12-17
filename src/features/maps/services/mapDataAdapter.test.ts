@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {mapRegistry} from '../config/mapRegistry.ts';
+import {mapRegistry, TOTAL_CATEGORY_COUNT, TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
 import {
     adaptEczanePayload,
     adaptOnemliYerPayload,
@@ -241,9 +241,11 @@ describe('mapDataAdapter (izmir-open-data-js v2.4.0)', () => {
         });
     });
 
-    describe('mapRegistry integrity (all 42 datasets)', () => {
-        it('ensures all 42 registered datasets have unique IDs, valid HTTPS source URLs, and loader functions', () => {
-            expect(mapRegistry).toHaveLength(42);
+    describe('mapRegistry integrity (all registered datasets)', () => {
+        it('ensures TOTAL_MAP_COUNT and TOTAL_CATEGORY_COUNT match mapRegistry and all entries are valid', () => {
+            expect(TOTAL_MAP_COUNT).toBe(mapRegistry.length);
+            expect(TOTAL_MAP_COUNT).toBe(42);
+            expect(TOTAL_CATEGORY_COUNT).toBe(new Set(mapRegistry.map((d) => d.category)).size);
             const ids = new Set<string>();
 
             for (const def of mapRegistry) {

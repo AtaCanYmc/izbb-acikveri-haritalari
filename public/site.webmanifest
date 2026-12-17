@@ -1,7 +1,7 @@
 {
   "name": "İzmir Açık Veri Harita Atlası",
   "short_name": "İzmir Haritaları",
-  "description": "İzmir Büyükşehir Belediyesi açık verileriyle nöbetçi eczaneler, afet toplanma alanları, otopark dolulukları ve 36 şehir haritası.",
+  "description": "İzmir Büyükşehir Belediyesi açık verileriyle nöbetçi eczaneler, afet toplanma alanları, otopark dolulukları ve 42 şehir haritası.",
   "start_url": "./",
   "scope": "./",
   "icons": [

@@ -1,11 +1,27 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import {VitePWA} from 'vite-plugin-pwa'
+
+const readTotalMapCount = (): number => {
+    const registryPath = path.resolve(__dirname, 'src/features/maps/config/mapRegistry.ts')
+    const content = fs.readFileSync(registryPath, 'utf8')
+    return (content.match(/\bloadPoints:/g) ?? []).length
+}
+
+const TOTAL_MAP_COUNT = readTotalMapCount()
 
 // https://vite.dev/config/
 export default defineConfig({
     plugins: [
         react(),
+        {
+            name: 'inject-total-map-count',
+            transformIndexHtml(html) {
+                return html.replaceAll('__TOTAL_MAP_COUNT__', String(TOTAL_MAP_COUNT))
+            },
+        },
         VitePWA({
             registerType: 'autoUpdate',
             includeAssets: ['favicon/favicon.ico', 'favicon/apple-touch-icon.png', 'favicon/favicon.svg'],
@@ -45,7 +61,7 @@ export default defineConfig({
             manifest: {
                 name: 'İzmir Açık Veri Haritaları',
                 short_name: 'İzmir Haritaları',
-                description: 'İzmir Büyükşehir Belediyesi\'nin 36 farklı açık veri haritasını interaktif olarak keşfedin.',
+                description: `İzmir Büyükşehir Belediyesi'nin ${TOTAL_MAP_COUNT} farklı açık veri haritasını interaktif olarak keşfedin.`,
                 theme_color: '#0284c7',
                 background_color: '#0284c7',
                 display: 'standalone',
