@@ -1,7 +1,6 @@
-import {useEffect} from 'react';
-import {X, Image, FileJson, FileText, MapPin, FileCode} from 'lucide-react';
+import {Image, FileJson, FileText, MapPin, FileCode} from 'lucide-react';
 import {toast} from 'react-hot-toast';
-import clsx from 'clsx';
+import {Button, Dialog} from '../../../components/ui/index.ts';
 import type {MapPoint} from '../types/mapData.ts';
 import {escapeHtml, safeJsonStringify} from '../../../utils/security.ts';
 
@@ -10,7 +9,8 @@ interface DownloadModalProps {
     onClose: () => void;
     mapTitle: string;
     mapPoints: MapPoint[];
-    isDarkMode: boolean;
+    /** Kept for API compatibility; colours come from design tokens. */
+    isDarkMode?: boolean;
     onDownloadPNG: () => Promise<void>;
 }
 
@@ -19,20 +19,8 @@ export const DownloadModal = ({
     onClose,
     mapTitle,
     mapPoints,
-    isDarkMode,
     onDownloadPNG,
 }: DownloadModalProps) => {
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
-
-    if (!isOpen) return null;
 
     const triggerBlobDownload = (content: BlobPart, mimeType: string, extension: string) => {
         const blob = new Blob([content], {type: mimeType});
@@ -281,101 +269,40 @@ export const DownloadModal = ({
     ];
 
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="download-modal-title"
-            className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-4"
-        >
-            {/* Backdrop */}
-            <div
-                className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-                onClick={onClose}
-            />
-
-            {/* Modal Dialog Content */}
-            <div className={clsx(
-                'relative w-full max-w-lg rounded-2xl p-6 shadow-2xl border transition-all duration-200 z-10 max-h-[90vh] overflow-y-auto overscroll-contain custom-scrollbar',
-                isDarkMode ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
-            )}>
-                {/* Header */}
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                        <h2 id="download-modal-title" className="text-lg font-bold tracking-tight">
-                            Veri Dışa Aktarımı
-                        </h2>
-                        <p className={clsx('text-xs mt-0.5', isDarkMode ? 'text-slate-400' : 'text-slate-500')}>
-                            {mapTitle} ({mapPoints.length} konum)
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Kapat"
-                        className={clsx(
-                            'p-2 rounded-lg transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center',
-                            isDarkMode ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
-                        )}
-                    >
-                        <X size={18} />
-                    </button>
+        <Dialog
+            open={isOpen}
+            onClose={onClose}
+            title="Veri Dışa Aktarımı"
+            description={`${mapTitle} (${mapPoints.length} konum, aktif filtrelerle)`}
+            closeLabel="Dışa aktarımı kapat"
+            footer={(
+                <div className="flex justify-end">
+                    <Button variant="secondary" onClick={onClose}>Vazgeç</Button>
                 </div>
-
-                {/* Options List */}
-                <div className="space-y-2">
-                    {downloadOptions.map((opt) => {
-                        const Icon = opt.icon;
-                        return (
+            )}
+        >
+            <ul className="space-y-2">
+                {downloadOptions.map((opt) => {
+                    const Icon = opt.icon;
+                    return (
+                        <li key={opt.id}>
                             <button
-                                key={opt.id}
                                 type="button"
                                 onClick={opt.onClick}
-                                className={clsx(
-                                    'w-full p-3.5 rounded-xl border text-left transition-colors flex items-center gap-3.5 group min-h-[52px]',
-                                    isDarkMode
-                                        ? 'bg-slate-800/80 border-slate-700/80 hover:bg-slate-800 hover:border-sky-500/50'
-                                        : 'bg-slate-50 border-slate-200 hover:bg-white hover:border-sky-500 hover:shadow-xs'
-                                )}
+                                className="group flex min-h-[52px] w-full items-center gap-3.5 rounded-card border border-line bg-surface-2/60 p-3.5 text-left transition-colors duration-(--dur-fast) ease-standard hover:border-accent hover:bg-surface"
                             >
-                                <div className={clsx(
-                                    'w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-colors',
-                                    isDarkMode ? 'bg-slate-900 text-sky-400 group-hover:bg-sky-950' : 'bg-white text-sky-600 group-hover:bg-sky-50 shadow-xs'
-                                )}>
-                                    <Icon size={18} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <h3 className="font-semibold text-xs tracking-tight">
-                                        {opt.label}
-                                    </h3>
-                                    <p className={clsx(
-                                        'text-[11px] truncate',
-                                        isDarkMode ? 'text-slate-400' : 'text-slate-500'
-                                    )}>
-                                        {opt.description}
-                                    </p>
-                                </div>
+                                <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface text-accent-fg shadow-e1">
+                                    <Icon size={18}/>
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-sm font-semibold tracking-tight">{opt.label}</span>
+                                    <span className="block truncate text-xs text-fg-muted">{opt.description}</span>
+                                </span>
                             </button>
-                        );
-                    })}
-                </div>
-
-                {/* Cancel Button */}
-                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className={clsx(
-                            'px-4 py-2 rounded-lg text-xs font-semibold transition-colors min-h-[44px]',
-                            isDarkMode
-                                ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        )}
-                    >
-                        Vazgeç
-                    </button>
-                </div>
-            </div>
-        </div>
+                        </li>
+                    );
+                })}
+            </ul>
+        </Dialog>
     );
 };

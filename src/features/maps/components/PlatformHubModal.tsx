@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useId, useMemo, useState, type KeyboardEvent, type ReactNode} from 'react';
 import {
     Activity,
     BarChart3,
@@ -11,7 +11,6 @@ import {
     ShieldAlert,
     Sparkles,
     Trash2,
-    X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
@@ -48,8 +47,9 @@ import {
     type EshotNearbyStop,
 } from '../services/realtimeTransit.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
+import {Dialog} from '../../../components/ui/index.ts';
 
-type HubTab = 'health' | 'districts' | 'route' | 'analytics' | 'transit';
+export type HubTab = 'health' | 'districts' | 'route' | 'analytics' | 'transit';
 
 interface PlatformHubModalProps {
     isOpen: boolean;
@@ -60,7 +60,8 @@ interface PlatformHubModalProps {
     routeStops: MapPoint[];
     onUpdateRouteStops: (stops: MapPoint[]) => void;
     userLocation: [number, number] | null;
-    isDarkMode: boolean;
+    /** Kept for API compatibility; colours come from design tokens. */
+    isDarkMode?: boolean;
 }
 
 export const PlatformHubModal = ({
@@ -72,7 +73,6 @@ export const PlatformHubModal = ({
     routeStops,
     onUpdateRouteStops,
     userLocation,
-    isDarkMode,
 }: PlatformHubModalProps) => {
     const [activeTab, setActiveTab] = useState<HubTab>(initialTab);
     const [districtSort, setDistrictSort] = useState<'count' | 'perCapita'>('count');
@@ -87,14 +87,7 @@ export const PlatformHubModal = ({
     const [bisimStations, setBisimStations] = useState<BisimStationStatus[]>([]);
     const [loadingTransit, setLoadingTransit] = useState(false);
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, onClose]);
+    const tabIdPrefix = useId();
 
     const districtRows = useMemo(
         () => buildDistrictComparison(points, districtSort),
@@ -189,107 +182,106 @@ export const PlatformHubModal = ({
         toast.success('GeoJSON veri paketi indirildi');
     };
 
-    if (!isOpen) return null;
+    const tabs: Array<{id: HubTab; label: string; icon: ReactNode}> = [
+        {id: 'health', label: 'Veri Sağlığı', icon: <Activity size={14}/>},
+        {id: 'districts', label: 'İlçe Karşılaştırma', icon: <BarChart3 size={14}/>},
+        {id: 'route', label: `Rota (${routeStops.length})`, icon: <Route size={14}/>},
+        {id: 'analytics', label: 'Analiz & Çevrimdışı', icon: <HardDriveDownload size={14}/>},
+        {id: 'transit', label: 'Canlı Ulaşım', icon: <Bus size={14}/>},
+    ];
 
-    const tabBtn = (tab: HubTab) =>
-        clsx(
-            'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap',
-            activeTab === tab
-                ? 'border-sky-600 text-sky-600 dark:text-sky-400'
-                : 'border-transparent opacity-70 hover:opacity-100',
-        );
+    const selectTab = (tab: HubTab) => {
+        setActiveTab(tab);
+        if (tab === 'transit' && eshotStops.length === 0 && bisimStations.length === 0) {
+            void handleLoadRealtimeTransit();
+        }
+    };
+
+    const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const index = tabs.findIndex((tab) => tab.id === activeTab);
+        const nextIndex = event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+                ? tabs.length - 1
+                : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        const next = tabs[nextIndex].id;
+        selectTab(next);
+        document.getElementById(`${tabIdPrefix}-tab-${next}`)?.focus();
+    };
 
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="platform-hub-title"
-            className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-3 sm:p-6"
+        <Dialog
+            open={isOpen}
+            onClose={onClose}
+            size="xl"
+            title="İzmir Açık Veri Platform Merkezi"
+            description={`${mapDefinition.title} • ${points.length} aktif kayıt`}
+            closeLabel="Platform merkezini kapat"
         >
-            <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={onClose} />
             <div
-                className={clsx(
-                    'relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden border z-10',
-                    isDarkMode ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-900',
-                )}
+                role="tablist"
+                aria-label="Platform araçları"
+                onKeyDown={handleTabKeyDown}
+                className="sticky -top-4 z-10 -mx-5 -mt-4 mb-4 flex overflow-x-auto border-b border-line bg-surface px-3"
             >
-                {/* Header */}
-                <div className={clsx('flex items-center justify-between p-4 border-b shrink-0', isDarkMode ? 'border-slate-800' : 'border-slate-100')}>
-                    <div>
-                        <h2 id="platform-hub-title" className="text-base font-bold tracking-tight">
-                            İzmir Açık Veri Platform Merkezi
-                        </h2>
-                        <p className={clsx('text-[11px]', isDarkMode ? 'text-slate-400' : 'text-slate-500')}>
-                            {mapDefinition.title} • {points.length} aktif kayıt
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Kapat"
-                        className="p-2 rounded-lg min-w-[36px] min-h-[36px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
+                {tabs.map((tab) => {
+                    const selected = tab.id === activeTab;
+                    return (
+                        <button
+                            key={tab.id}
+                            id={`${tabIdPrefix}-tab-${tab.id}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            aria-controls={`${tabIdPrefix}-panel`}
+                            tabIndex={selected ? 0 : -1}
+                            onClick={() => selectTab(tab.id)}
+                            className={clsx(
+                                'inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors duration-(--dur-fast)',
+                                selected
+                                    ? 'border-accent text-accent-fg'
+                                    : 'border-transparent text-fg-muted hover:text-fg',
+                            )}
+                        >
+                            <span aria-hidden="true" className="inline-flex">{tab.icon}</span>
+                            {tab.label}
+                        </button>
+                    );
+                })}
+            </div>
 
-                {/* Tabs */}
-                <div className={clsx('flex overflow-x-auto border-b px-4 shrink-0', isDarkMode ? 'border-slate-800' : 'border-slate-200')}>
-                    <button type="button" onClick={() => setActiveTab('health')} className={tabBtn('health')}>
-                        <Activity size={14} />
-                        <span>Veri Sağlığı</span>
-                    </button>
-                    <button type="button" onClick={() => setActiveTab('districts')} className={tabBtn('districts')}>
-                        <BarChart3 size={14} />
-                        <span>İlçe Karşılaştırma</span>
-                    </button>
-                    <button type="button" onClick={() => setActiveTab('route')} className={tabBtn('route')}>
-                        <Route size={14} />
-                        <span>Rota ({routeStops.length})</span>
-                    </button>
-                    <button type="button" onClick={() => setActiveTab('analytics')} className={tabBtn('analytics')}>
-                        <HardDriveDownload size={14} />
-                        <span>Analiz & Çevrimdışı</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setActiveTab('transit');
-                            if (eshotStops.length === 0 && bisimStations.length === 0) {
-                                void handleLoadRealtimeTransit();
-                            }
-                        }}
-                        className={tabBtn('transit')}
-                    >
-                        <Bus size={14} />
-                        <span>Canlı Ulaşım</span>
-                    </button>
-                </div>
-
-                {/* Tab Body */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 custom-scrollbar text-xs">
+                <div
+                    id={`${tabIdPrefix}-panel`}
+                    role="tabpanel"
+                    aria-labelledby={`${tabIdPrefix}-tab-${activeTab}`}
+                    tabIndex={0}
+                    className="space-y-4 text-xs outline-none"
+                >
                     {activeTab === 'health' && healthSummary && (
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                <div className="p-3 rounded-card border border-line">
                                     <div className="text-[10px] opacity-70">Veri Katmanı</div>
-                                    <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400">
+                                    <div className="text-base font-bold font-mono text-accent-fg">
                                         {healthSummary.monitoredDatasets} / {healthSummary.totalDatasets}
                                     </div>
                                 </div>
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                <div className="p-3 rounded-card border border-line">
                                     <div className="text-[10px] opacity-70">Geçerli Kayıt Oranı</div>
                                     <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
                                         {healthSummary.overallValidRatio !== null ? `%${healthSummary.overallValidRatio}` : '—'}
                                     </div>
                                 </div>
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                <div className="p-3 rounded-card border border-line">
                                     <div className="text-[10px] opacity-70">Hatalı / Eksik Koordinat</div>
                                     <div className="text-base font-bold font-mono text-amber-600 dark:text-amber-400">
                                         {healthSummary.totalDroppedCoords}
                                     </div>
                                 </div>
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                <div className="p-3 rounded-card border border-line">
                                     <div className="text-[10px] opacity-70">Son Senkronizasyon</div>
                                     <div className="text-xs font-bold font-mono mt-1">
                                         {formatStalenessAge(healthSummary.lastSyncAt)}
@@ -298,13 +290,13 @@ export const PlatformHubModal = ({
                             </div>
 
                             {healthSummary.records.length === 0 ? (
-                                <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 opacity-75">
+                                <div className="p-6 text-center rounded-card border border-dashed border-line-strong opacity-75">
                                     Haritaları açtıkça veri kalitesi, geçerli kayıt oranı ve senkronizasyon metrikleri burada canlı olarak raporlanır.
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                                <div className="overflow-x-auto rounded-card border border-line">
                                     <table className="w-full text-left border-collapse text-[11px]">
-                                        <thead className={isDarkMode ? 'bg-slate-800/80 text-slate-300' : 'bg-slate-50 text-slate-700'}>
+                                        <thead className="bg-surface-2 text-fg-muted">
                                             <tr>
                                                 <th className="p-2.5">Katman</th>
                                                 <th className="p-2.5">Durum</th>
@@ -313,7 +305,7 @@ export const PlatformHubModal = ({
                                                 <th className="p-2.5 text-right">Güncellik</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        <tbody className="divide-y divide-line">
                                             {healthSummary.records.map((rec) => {
                                                 const badge =
                                                     rec.status === 'healthy'
@@ -355,26 +347,26 @@ export const PlatformHubModal = ({
                                 <p className="text-[11px] opacity-80">
                                     TÜİK ilçe nüfus verileriyle tesis sayısı, mahalle kapsamı ve 100 bin kişi başına oran karşılaştırması.
                                 </p>
-                                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px]">
+                                <div className="inline-flex rounded-lg border border-line overflow-hidden text-[11px]">
                                     <button
                                         type="button"
                                         onClick={() => setDistrictSort('count')}
-                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'count' ? 'bg-sky-600 text-white' : '')}
+                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'count' ? 'bg-accent text-on-accent' : '')}
                                     >
                                         Tesis Sayısı
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setDistrictSort('perCapita')}
-                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'perCapita' ? 'bg-sky-600 text-white' : '')}
+                                        className={clsx('px-2.5 py-1 font-semibold', districtSort === 'perCapita' ? 'bg-accent text-on-accent' : '')}
                                     >
                                         100K Kişi Oranı
                                     </button>
                                 </div>
                             </div>
-                            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                            <div className="overflow-x-auto rounded-card border border-line">
                                 <table className="w-full text-left border-collapse text-[11px]">
-                                    <thead className={isDarkMode ? 'bg-slate-800/80 text-slate-300' : 'bg-slate-50 text-slate-700'}>
+                                    <thead className="bg-surface-2 text-fg-muted">
                                         <tr>
                                             <th className="p-2.5">İlçe</th>
                                             <th className="p-2.5 text-right">Tesis</th>
@@ -383,7 +375,7 @@ export const PlatformHubModal = ({
                                             <th className="p-2.5 text-right">100K Kişiye</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <tbody className="divide-y divide-line">
                                         {districtRows.map((row) => (
                                             <tr key={row.district}>
                                                 <td className="p-2.5 font-semibold">{row.district}</td>
@@ -392,7 +384,7 @@ export const PlatformHubModal = ({
                                                 <td className="p-2.5 text-right font-mono">
                                                     {row.population ? row.population.toLocaleString('tr-TR') : '—'}
                                                 </td>
-                                                <td className="p-2.5 text-right font-mono text-sky-600 dark:text-sky-400 font-semibold">
+                                                <td className="p-2.5 text-right font-mono text-accent-fg font-semibold">
                                                     {row.per100kResidents !== null ? row.per100kResidents : '—'}
                                                 </td>
                                             </tr>
@@ -441,21 +433,21 @@ export const PlatformHubModal = ({
                             </div>
 
                             {routeStops.length === 0 ? (
-                                <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 opacity-75">
+                                <div className="p-6 text-center rounded-card border border-dashed border-line-strong opacity-75">
                                     Henüz rota durağı eklenmedi. Liste kartlarındaki <strong>+ Rota</strong> düğmesiyle durak ekleyebilirsiniz.
                                 </div>
                             ) : (
                                 <>
                                     <div className="grid grid-cols-3 gap-2">
-                                        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                        <div className="p-3 rounded-card border border-line">
                                             <div className="text-[10px] opacity-70">Toplam Mesafe</div>
                                             <div className="text-sm font-bold font-mono">{routeSummary.formattedTotalDistance}</div>
                                         </div>
-                                        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                        <div className="p-3 rounded-card border border-line">
                                             <div className="text-[10px] opacity-70">Tahmini Araç</div>
                                             <div className="text-sm font-bold font-mono">{routeSummary.estimatedDriveMinutes} dk</div>
                                         </div>
-                                        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                        <div className="p-3 rounded-card border border-line">
                                             <div className="text-[10px] opacity-70">Tahmini Yürüyüş</div>
                                             <div className="text-sm font-bold font-mono">{routeSummary.estimatedWalkMinutes} dk</div>
                                         </div>
@@ -465,7 +457,7 @@ export const PlatformHubModal = ({
                                         {routeStops.map((stop, index) => (
                                             <li
                                                 key={stop.id}
-                                                className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800"
+                                                className="flex items-center justify-between gap-2 p-2.5 rounded-card border border-line"
                                             >
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span className="w-5 h-5 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
@@ -478,7 +470,7 @@ export const PlatformHubModal = ({
                                                         type="button"
                                                         disabled={index === 0}
                                                         onClick={() => onUpdateRouteStops(moveRouteStop(routeStops, index, index - 1))}
-                                                        className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+                                                        className="px-1.5 py-0.5 rounded border border-line disabled:opacity-40"
                                                     >
                                                         ↑
                                                     </button>
@@ -486,7 +478,7 @@ export const PlatformHubModal = ({
                                                         type="button"
                                                         disabled={index === routeStops.length - 1}
                                                         onClick={() => onUpdateRouteStops(moveRouteStop(routeStops, index, index + 1))}
-                                                        className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+                                                        className="px-1.5 py-0.5 rounded border border-line disabled:opacity-40"
                                                     >
                                                         ↓
                                                     </button>
@@ -508,7 +500,7 @@ export const PlatformHubModal = ({
                                             href={sanitizeUrl(routeSummary.googleMapsUrl)}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold"
+                                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-card bg-accent hover:bg-accent-hover text-on-accent font-semibold"
                                         >
                                             <Navigation size={14} />
                                             <span>Google Maps Çoklu Rota Aç</span>
@@ -523,7 +515,7 @@ export const PlatformHubModal = ({
                     {activeTab === 'analytics' && (
                         <div className="space-y-4">
                             {/* Emergency Offline Pack */}
-                            <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-2.5">
+                            <div className="p-4 rounded-card border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-2.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
                                         <ShieldAlert size={16} />
@@ -561,7 +553,7 @@ export const PlatformHubModal = ({
                             </div>
 
                             {/* Configurable Cache TTL */}
-                            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                            <div className="p-4 rounded-card border border-line space-y-2">
                                 <div className="font-bold">Önbellek Geçerlilik Süresi (TTL)</div>
                                 <div className="flex items-center gap-2">
                                     {CACHE_TTL_PRESETS_HOURS.map((h) => (
@@ -571,7 +563,7 @@ export const PlatformHubModal = ({
                                             onClick={() => handleChangeTtl(h)}
                                             className={clsx(
                                                 'px-3 py-1 rounded-lg border font-mono font-semibold',
-                                                ttlHours === h ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-200 dark:border-slate-700',
+                                                ttlHours === h ? 'bg-accent border-accent text-on-accent' : 'border-line',
                                             )}
                                         >
                                             {h} saat
@@ -584,7 +576,7 @@ export const PlatformHubModal = ({
                             </div>
 
                             {/* Bulk Export */}
-                            <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                            <div className="flex items-center justify-between p-4 rounded-card border border-line">
                                 <div>
                                     <div className="font-bold">Aktif Katmanı Toplu İndir (RFC 7946 GeoJSON)</div>
                                     <div className="text-[11px] opacity-75">{mapDefinition.title} • {points.length} özellik</div>
@@ -592,7 +584,7 @@ export const PlatformHubModal = ({
                                 <button
                                     type="button"
                                     onClick={handleBulkGeoJsonDownload}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold"
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold"
                                 >
                                     <Download size={13} />
                                     <span>GeoJSON İndir</span>
@@ -611,14 +603,14 @@ export const PlatformHubModal = ({
                                     type="button"
                                     disabled={loadingTransit}
                                     onClick={handleLoadRealtimeTransit}
-                                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold disabled:opacity-50"
+                                    className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-[11px] font-semibold disabled:opacity-50"
                                 >
                                     {loadingTransit ? 'Yükleniyor...' : 'Canlı Veriyi Yenile'}
                                 </button>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                                <div className="p-3 rounded-card border border-line space-y-2">
                                     <h3 className="font-bold text-xs">Yakın ESHOT Durakları</h3>
                                     {eshotStops.length === 0 ? (
                                         <p className="text-[11px] opacity-70">Durak verisi bulunamadı.</p>
@@ -632,8 +624,8 @@ export const PlatformHubModal = ({
                                                     className={clsx(
                                                         'w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] flex justify-between',
                                                         selectedStopId === stop.stopId
-                                                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40'
-                                                            : 'border-slate-200 dark:border-slate-800',
+                                                            ? 'border-accent bg-accent-soft'
+                                                            : 'border-line',
                                                     )}
                                                 >
                                                     <span className="truncate font-medium">{stop.name}</span>
@@ -645,12 +637,12 @@ export const PlatformHubModal = ({
                                         </div>
                                     )}
                                     {approachingBuses.length > 0 && (
-                                        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+                                        <div className="pt-2 border-t border-line space-y-1">
                                             <div className="text-[10px] font-bold uppercase opacity-75">Yaklaşan Otobüsler</div>
                                             {approachingBuses.slice(0, 5).map((bus, idx) => (
                                                 <div key={`${bus.lineNumber}-${idx}`} className="flex justify-between text-[11px]">
                                                     <span className="font-semibold">
-                                                        <span className="font-mono text-sky-600 dark:text-sky-400 mr-1.5">{bus.lineNumber}</span>
+                                                        <span className="font-mono text-accent-fg mr-1.5">{bus.lineNumber}</span>
                                                         {bus.lineName}
                                                     </span>
                                                     <span className="font-mono opacity-80">
@@ -662,7 +654,7 @@ export const PlatformHubModal = ({
                                     )}
                                 </div>
 
-                                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                                <div className="p-3 rounded-card border border-line space-y-2">
                                     <h3 className="font-bold text-xs">BİSİM Bisiklet İstasyonları</h3>
                                     {bisimStations.length === 0 ? (
                                         <p className="text-[11px] opacity-70">BİSİM verisi yüklenmedi.</p>
@@ -671,7 +663,7 @@ export const PlatformHubModal = ({
                                             {bisimStations.map((st) => (
                                                 <div
                                                     key={st.id}
-                                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 flex justify-between text-[11px]"
+                                                    className="px-2.5 py-1.5 rounded-lg border border-line flex justify-between text-[11px]"
                                                 >
                                                     <span className="truncate font-medium">{st.name}</span>
                                                     <span className="font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -688,7 +680,6 @@ export const PlatformHubModal = ({
                         </div>
                     )}
                 </div>
-            </div>
-        </div>
+        </Dialog>
     );
 };

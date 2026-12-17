@@ -8,6 +8,8 @@ import {LocationPermissionWarning} from '../components/LocationPermissionWarning
 import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
 import {NavRail} from '../components/NavRail.tsx';
 import {MapSwitcher} from '../components/MapSwitcher.tsx';
+import {DatasetInfoDialog} from '../components/DatasetInfoDialog.tsx';
+import type {HubTab} from '../components/PlatformHubModal.tsx';
 import {useMapSwitcherShortcut} from '../hooks/useMapSwitcherShortcut.ts';
 import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
 import {SEOMetadata} from '../../../components/SEOMetadata.tsx';
@@ -234,6 +236,8 @@ export const OpenDataMapPage = ({
     const [isPlatformHubOpen, setIsPlatformHubOpen] = useState(false);
     const [mapEngine, setMapEngine] = useState<'raster' | 'vector'>('raster');
     const [isMapSwitcherOpen, setIsMapSwitcherOpen] = useState(false);
+    const [isDatasetInfoOpen, setIsDatasetInfoOpen] = useState(false);
+    const [platformHubTab, setPlatformHubTab] = useState<HubTab>('districts');
     const [routeStops, setRouteStops] = useState<MapPoint[]>([]);
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
@@ -289,6 +293,21 @@ export const OpenDataMapPage = ({
     }, []);
 
     const handleOpenPlatformHub = useCallback(() => {
+        setPlatformHubTab('districts');
+        setIsPlatformHubOpen(true);
+    }, []);
+
+    const handleOpenDatasetInfo = useCallback(() => {
+        setIsDatasetInfoOpen(true);
+    }, []);
+
+    const handleCloseDatasetInfo = useCallback(() => {
+        setIsDatasetInfoOpen(false);
+    }, []);
+
+    const handleOpenPlatformHealth = useCallback(() => {
+        setIsDatasetInfoOpen(false);
+        setPlatformHubTab('health');
         setIsPlatformHubOpen(true);
     }, []);
 
@@ -456,6 +475,7 @@ export const OpenDataMapPage = ({
                 onOpenMapSwitcher={handleOpenMapSwitcher}
                 onOpenCkanDiscovery={handleOpenCkanDiscovery}
                 onOpenPlatformHub={handleOpenPlatformHub}
+                onOpenDatasetInfo={handleOpenDatasetInfo}
                 onDownload={handleOpenDownloadModal}
                 onOpenDeveloperDocs={handleOpenDeveloperDocs}
                 isDarkMode={isDarkMode}
@@ -493,6 +513,7 @@ export const OpenDataMapPage = ({
                 hasUserLocation={Boolean(userLocation)}
                 onMapChange={setMapId}
                 onOpenMapSwitcher={handleOpenMapSwitcher}
+                onOpenDatasetInfo={handleOpenDatasetInfo}
                 onSearchChange={setSearchTerm}
                 onUpdateFilters={updateFilters}
                 onResetFilters={resetFilters}
@@ -599,6 +620,17 @@ export const OpenDataMapPage = ({
             </main>
 
             {/* Modals */}
+            <DatasetInfoDialog
+                open={isDatasetInfoOpen}
+                onClose={handleCloseDatasetInfo}
+                mapDefinition={mapDef}
+                totalCount={totalCount}
+                visibleCount={points.length}
+                dataSource={dataSource}
+                lastUpdatedAt={lastUpdatedAt}
+                onOpenDownload={handleOpenDownloadModal}
+                onOpenPlatformHealth={handleOpenPlatformHealth}
+            />
             <MapSwitcher
                 open={isMapSwitcherOpen}
                 onClose={handleCloseMapSwitcher}
@@ -639,6 +671,7 @@ export const OpenDataMapPage = ({
                 <Suspense fallback={null}>
                     <PlatformHubModal
                         isOpen={isPlatformHubOpen}
+                        initialTab={platformHubTab}
                         onClose={handleClosePlatformHub}
                         mapDefinition={mapDef}
                         points={points}

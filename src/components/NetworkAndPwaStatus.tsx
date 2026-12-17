@@ -66,7 +66,14 @@ export const NetworkAndPwaStatus = ({isDarkMode}: { isDarkMode: boolean }) => {
             // ignore SW lookup failure in restricted contexts
         });
 
+        // On a first visit the new service worker claims the page and fires
+        // controllerchange. Reloading then would throw away what the user has
+        // already done (open panel, search text), so reload only on updates.
+        const hadController = Boolean(navigator.serviceWorker.controller);
         const handleControllerChange = () => {
+            if (!hadController) {
+                return;
+            }
             window.location.reload();
         };
 

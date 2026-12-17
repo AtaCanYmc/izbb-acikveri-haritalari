@@ -24,7 +24,9 @@ import {
     Compass,
     Layers,
     Route,
+    Info,
 } from 'lucide-react';
+import {Badge} from '../../../components/ui/index.ts';
 import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
 import type {MapDataSourceState} from '../hooks/useOpenDataMapPage.ts';
@@ -92,6 +94,8 @@ interface OpenDataSidebarProps {
     onOpenPlatformHub?: () => void;
     /** Opens the Ctrl/Cmd+K map switcher. When omitted a native select is shown. */
     onOpenMapSwitcher?: () => void;
+    /** Opens the dataset information dialog. */
+    onOpenDatasetInfo?: () => void;
     mapEngine?: 'raster' | 'vector';
     onToggleMapEngine?: () => void;
     routeStopIds?: Set<string>;
@@ -300,116 +304,87 @@ const DataFreshnessBar = memo(({
     lastUpdatedAt,
     loading,
     onReloadData,
-    isDarkMode,
+    onOpenDatasetInfo,
 }: {
     mapDefinition: MapDefinition;
     dataSource?: MapDataSourceState;
     lastUpdatedAt?: number | null;
     loading: boolean;
     onReloadData?: () => void;
-    isDarkMode: boolean;
+    onOpenDatasetInfo?: () => void;
 }) => {
     const formattedTime = formatUpdatedTime(lastUpdatedAt ?? null);
     const safeSourceUrl = sanitizeUrl(mapDefinition.sourceUrl);
 
     const statusBadge = (() => {
-        if (dataSource === 'live') {
-            return {
-                label: 'Canlı Veri',
-                className: isDarkMode
-                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/70'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            };
-        }
-        if (dataSource === 'cache') {
-            return {
-                label: 'Önbellek',
-                className: isDarkMode
-                    ? 'bg-sky-950/60 text-sky-300 border-sky-800/70'
-                    : 'bg-sky-50 text-sky-700 border-sky-200',
-            };
-        }
-        if (dataSource === 'stale-cache') {
-            return {
-                label: 'Çevrimdışı (Eski)',
-                className: isDarkMode
-                    ? 'bg-amber-950/60 text-amber-300 border-amber-800/70'
-                    : 'bg-amber-50 text-amber-800 border-amber-200',
-            };
-        }
-        if (dataSource === 'error') {
-            return {
-                label: 'Bağlantı Hatası',
-                className: isDarkMode
-                    ? 'bg-rose-950/60 text-rose-300 border-rose-800/70'
-                    : 'bg-rose-50 text-rose-700 border-rose-200',
-            };
-        }
+        if (dataSource === 'live') return {label: 'Canlı Veri', tone: 'ok' as const};
+        if (dataSource === 'cache') return {label: 'Önbellek', tone: 'accent' as const};
+        if (dataSource === 'stale-cache') return {label: 'Çevrimdışı (Eski)', tone: 'warn' as const};
+        if (dataSource === 'error') return {label: 'Bağlantı Hatası', tone: 'danger' as const};
         return null;
     })();
 
+    const smallButtonClass = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-control border border-line bg-surface text-fg-muted font-medium transition-colors hover:text-fg shrink-0 disabled:opacity-50';
+
     return (
-        <div
-            className={clsx(
-                'px-4 py-2 border-b text-[10px] flex flex-col gap-1.5 shrink-0',
-                isDarkMode ? 'bg-slate-900/70 border-slate-800 text-slate-400' : 'bg-slate-50/80 border-slate-200 text-slate-600'
-            )}
-        >
+        <div className="px-4 py-2 border-b border-line bg-surface-2/60 text-[11px] text-fg-muted flex flex-col gap-1.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                     {statusBadge && (
-                        <span className={clsx('px-1.5 py-0.5 rounded border font-semibold shrink-0', statusBadge.className)}>
-                            {statusBadge.label}
-                        </span>
+                        <Badge tone={statusBadge.tone} className="shrink-0 font-semibold">{statusBadge.label}</Badge>
                     )}
                     {formattedTime && (
-                        <span className="truncate font-mono opacity-85" title={`Son güncelleme: ${formattedTime}`}>
+                        <span className="truncate font-mono" title={`Son güncelleme: ${formattedTime}`}>
                             {formattedTime}
                         </span>
                     )}
                 </div>
-                {onReloadData && (
-                    <button
-                        type="button"
-                        onClick={onReloadData}
-                        disabled={loading}
-                        aria-label="Verileri yenile"
-                        title="Verileri yenile"
-                        className={clsx(
-                            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-medium transition-colors shrink-0 disabled:opacity-50',
-                            isDarkMode
-                                ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
-                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                        )}
-                    >
-                        <RefreshCw size={10} className={loading ? 'animate-spin' : ''} />
-                        <span>Yenile</span>
-                    </button>
-                )}
+                <div className="flex items-center gap-1 shrink-0">
+                    {onOpenDatasetInfo && (
+                        <button
+                            type="button"
+                            onClick={onOpenDatasetInfo}
+                            aria-label="Veri seti bilgisi"
+                            title="Kaynak, kayıt sayısı, güncellik ve dışa aktarım"
+                            className={smallButtonClass}
+                        >
+                            <Info size={11} aria-hidden="true" />
+                            <span>Bilgi</span>
+                        </button>
+                    )}
+                    {onReloadData && (
+                        <button
+                            type="button"
+                            onClick={onReloadData}
+                            disabled={loading}
+                            aria-label="Verileri yenile"
+                            title="Verileri yenile"
+                            className={smallButtonClass}
+                        >
+                            <RefreshCw size={11} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+                            <span>Yenile</span>
+                        </button>
+                    )}
+                </div>
             </div>
             <div className="flex items-center justify-between gap-2">
                 <a
                     href={safeSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={clsx(
-                        'inline-flex items-center gap-1 truncate hover:underline',
-                        isDarkMode ? 'text-sky-400' : 'text-sky-700'
-                    )}
+                    className="inline-flex items-center gap-1 truncate text-accent-fg hover:underline"
                     title={mapDefinition.sourceLabel}
                 >
                     <span className="truncate">{mapDefinition.sourceLabel}</span>
-                    <ExternalLink size={10} className="shrink-0" />
+                    <ExternalLink size={10} aria-hidden="true" className="shrink-0" />
                 </a>
-                <span
-                    className={clsx(
-                        'px-1.5 py-0.5 rounded font-mono font-semibold shrink-0',
-                        isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200/70 text-slate-700'
-                    )}
+                <Badge
+                    tone="neutral"
+                    className="shrink-0 font-mono font-semibold"
                     title="İzmir Büyükşehir Belediyesi Açık Veri Lisansı: CC BY 4.0"
                 >
                     CC BY 4.0
-                </span>
+                </Badge>
             </div>
         </div>
     );
@@ -1070,6 +1045,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         onOpenCkanDiscovery,
         onOpenPlatformHub,
         onOpenMapSwitcher,
+        onOpenDatasetInfo,
         mapEngine,
         onToggleMapEngine,
         routeStopIds,
@@ -1122,7 +1098,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                     lastUpdatedAt={lastUpdatedAt}
                     loading={loading}
                     onReloadData={onReloadData}
-                    isDarkMode={isDarkMode}
+                    onOpenDatasetInfo={onOpenDatasetInfo}
                 />
                 {filters && filterOptions && onUpdateFilters && (
                     <FilterAndSpatialToolbar
