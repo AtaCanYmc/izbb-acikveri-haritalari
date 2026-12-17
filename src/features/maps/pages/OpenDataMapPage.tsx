@@ -1,4 +1,4 @@
-import {ChevronLeft, Menu, ArrowLeft, Layers} from 'lucide-react';
+import {ChevronLeft, Menu, ArrowLeft, Layers, RefreshCw, FilterX, ExternalLink} from 'lucide-react';
 import {toast, Toaster} from 'react-hot-toast';
 import {lazy, Suspense, useRef, useState, useCallback, useMemo} from 'react';
 import clsx from 'clsx';
@@ -14,6 +14,10 @@ import {useOpenDataMapPage} from '../hooks/useOpenDataMapPage.ts';
 import {addRouteStop, calculateRouteSummary, removeRouteStop} from '../domain/routePlanner.ts';
 import type {MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
+import {describeLoadError} from '../utils/loadErrorMessage.ts';
+import {Button, ErrorState} from '../../../components/ui/index.ts';
+import {buttonClassName} from '../../../components/ui/buttonStyles.ts';
+import {sanitizeUrl} from '../../../utils/security.ts';
 
 const OpenDataMap = lazy(() =>
     import('../components/OpenDataMap.tsx').then((module) => ({default: module.OpenDataMap})),
@@ -128,20 +132,104 @@ const MobileFloatingHeader = ({
     );
 };
 
-const LoadingOverlay = ({isVisible, isDarkMode}: { isVisible: boolean; isDarkMode: boolean }) => {
+const LoadingOverlay = ({isVisible}: { isVisible: boolean }) => {
     if (!isVisible) {
         return null;
     }
 
     return (
-        <div className={clsx(
-            'absolute inset-0 z-(--z-map-overlay) backdrop-blur-xs flex flex-col items-center justify-center gap-3 transition-opacity',
-            isDarkMode ? 'bg-slate-950/60 text-slate-300' : 'bg-white/70 text-slate-700'
-        )}>
-            <div className="w-10 h-10 border-3 border-sky-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-mono font-medium">Veri katmanı yükleniyor...</span>
+        <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-(--z-map-overlay) flex items-center justify-center bg-canvas/40 pointer-events-none"
+        >
+            <div className="flex items-center gap-3 rounded-full border border-line bg-surface-raised px-4 py-2 shadow-e2">
+                <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-accent border-t-transparent animate-spin"/>
+                <span className="text-sm font-medium text-fg">Veri katmanı yükleniyor…</span>
+            </div>
         </div>
     );
+};
+
+/** Error and empty states drawn over the map so the canvas never looks silently blank. */
+const MapStatusOverlay = ({
+    loading,
+    errorMessage,
+    totalCount,
+    visibleCount,
+    hasFiltersActive,
+    sourceUrl,
+    onRetry,
+    onResetFilters,
+}: {
+    loading: boolean;
+    errorMessage: string | null;
+    totalCount: number;
+    visibleCount: number;
+    hasFiltersActive: boolean;
+    sourceUrl: string;
+    onRetry: () => void;
+    onResetFilters: () => void;
+}) => {
+    if (loading) {
+        return null;
+    }
+
+    if (errorMessage && totalCount === 0) {
+        return (
+            <div className="absolute inset-0 z-(--z-map-overlay) flex items-center justify-center bg-canvas/50 p-4 pointer-events-none">
+                <div className="pointer-events-auto w-full max-w-sm rounded-panel border border-line bg-surface shadow-e3">
+                    <ErrorState
+                        title="Harita verileri yüklenemedi"
+                        description={describeLoadError(errorMessage)}
+                        action={(
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                                <Button variant="primary" size="sm" leadingIcon={<RefreshCw size={14} aria-hidden="true"/>} onClick={onRetry}>
+                                    Tekrar dene
+                                </Button>
+                                <a
+                                    href={sanitizeUrl(sourceUrl)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={buttonClassName('ghost', 'sm')}
+                                >
+                                    Kaynağı aç
+                                    <ExternalLink size={13} aria-hidden="true"/>
+                                </a>
+                            </div>
+                        )}
+                    />
+                </div>
+            </div>
+        );
+    }
+
+    if (totalCount > 0 && visibleCount === 0) {
+        return (
+            <div className="absolute inset-x-0 top-[72px] md:top-4 z-(--z-map-overlay) flex justify-center px-16 pointer-events-none">
+                <div role="status" className="pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-surface-raised py-1.5 pl-4 pr-1.5 shadow-e2">
+                    <span className="text-sm text-fg">Bu görünümde eşleşen nokta yok</span>
+                    {hasFiltersActive && (
+                        <Button size="sm" variant="secondary" className="rounded-full" leadingIcon={<FilterX size={14} aria-hidden="true"/>} onClick={onResetFilters}>
+                            Filtreleri temizle
+                        </Button>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    if (!errorMessage && totalCount === 0) {
+        return (
+            <div className="absolute inset-x-0 top-[72px] md:top-4 z-(--z-map-overlay) flex justify-center px-16 pointer-events-none">
+                <div role="status" className="rounded-full border border-line bg-surface-raised px-4 py-2 text-sm text-fg shadow-e2">
+                    Bu veri setinde haritada gösterilecek konum bulunmuyor
+                </div>
+            </div>
+        );
+    }
+
+    return null;
 };
 
 export const OpenDataMapPage = ({
@@ -435,9 +523,19 @@ export const OpenDataMapPage = ({
                 'flex-1 relative h-full overflow-hidden',
                 isDarkMode ? 'bg-slate-950' : 'bg-slate-100'
             )}>
-                <LoadingOverlay isVisible={loading} isDarkMode={isDarkMode} />
+                <LoadingOverlay isVisible={loading} />
+                <MapStatusOverlay
+                    loading={loading}
+                    errorMessage={errorMessage}
+                    totalCount={totalCount}
+                    visibleCount={points.length}
+                    hasFiltersActive={hasFiltersActive}
+                    sourceUrl={mapDef.sourceUrl}
+                    onRetry={reloadData}
+                    onResetFilters={resetFilters}
+                />
                 <div ref={mapContainerRef} className="absolute inset-0 h-full w-full">
-                    <Suspense fallback={<LoadingOverlay isVisible={true} isDarkMode={isDarkMode} />}>
+                    <Suspense fallback={<LoadingOverlay isVisible={true} />}>
                         {mapEngine === 'vector' ? (
                             <VectorMapView
                                 points={points}
@@ -458,6 +556,8 @@ export const OpenDataMapPage = ({
                                 measurement={pointMeasurement}
                                 routeSummary={routeSummary}
                                 isDarkMode={isDarkMode}
+                                markerColor={getCategoryConfig(mapDef.category).accentColor}
+                                dataKey={mapDef.id}
                             />
                         )}
                     </Suspense>

@@ -106,3 +106,31 @@ export const clusterPointsInGrid = (points: MapPoint[], zoom: number): ClusterBu
 
     return clusters;
 };
+
+/**
+ * Bounding box of points with valid coordinates, or null when there are none.
+ * Used to fit the camera to a dataset on first load and by the "fit to data" control.
+ */
+export const computePointsBounds = (points: ReadonlyArray<Pick<MapPoint, 'latitude' | 'longitude'>>): GeoBounds | null => {
+    let north = -Infinity;
+    let south = Infinity;
+    let east = -Infinity;
+    let west = Infinity;
+
+    for (const point of points) {
+        const {latitude, longitude} = point;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            continue;
+        }
+        if (latitude > north) north = latitude;
+        if (latitude < south) south = latitude;
+        if (longitude > east) east = longitude;
+        if (longitude < west) west = longitude;
+    }
+
+    if (!Number.isFinite(north)) {
+        return null;
+    }
+
+    return {north, south, east, west};
+};

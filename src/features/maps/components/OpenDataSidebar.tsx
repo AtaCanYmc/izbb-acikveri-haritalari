@@ -1,4 +1,5 @@
 import {memo, useEffect, useRef, useState} from 'react';
+import {describeLoadError} from '../utils/loadErrorMessage.ts';
 import {
     Download,
     Code,
@@ -994,7 +995,7 @@ const PointsList = ({
                 <AlertTriangle size={24} className="text-rose-500" />
                 <p className="font-semibold text-slate-700 dark:text-slate-200">Veriler yüklenemedi</p>
                 <p className="text-[11px] max-w-xs">
-                    {errorMessage || 'API servisine şu anda ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.'}
+                    {describeLoadError(errorMessage)}
                 </p>
                 {onReloadData && (
                     <button

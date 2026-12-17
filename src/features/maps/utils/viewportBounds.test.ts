@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {MapPoint} from '../types/mapData.ts';
-import {clusterPointsInGrid, filterPointsByBounds, WORKER_CLUSTER_THRESHOLD} from './viewportBounds.ts';
+import {clusterPointsInGrid, computePointsBounds, filterPointsByBounds, WORKER_CLUSTER_THRESHOLD} from './viewportBounds.ts';
 
 const makePoint = (id: string, latitude: number, longitude: number): MapPoint => ({
     id,
@@ -42,5 +42,19 @@ describe('viewportBounds', () => {
         const clusters = clusterPointsInGrid(points, 15);
         expect(clusters).toHaveLength(2);
         expect(clusters.every((c) => c.count === 1)).toBe(true);
+    });
+});
+
+describe('computePointsBounds', () => {
+    it('returns the bounding box of valid points', () => {
+        expect(computePointsBounds([
+            {latitude: 38.4, longitude: 27.1},
+            {latitude: 38.5, longitude: 27.3},
+            {latitude: Number.NaN, longitude: 27.0},
+        ])).toEqual({north: 38.5, south: 38.4, east: 27.3, west: 27.1});
+    });
+
+    it('returns null when no point has coordinates', () => {
+        expect(computePointsBounds([])).toBeNull();
     });
 });
