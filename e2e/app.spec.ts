@@ -242,8 +242,7 @@ test.describe('Map state and legend', () => {
         }));
 
         await page.goto('/?map=nobetci-eczaneler');
-        const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
-        await sidebar.getByRole('button', {name: 'Raster'}).click();
+        await switchToVector(page);
         const vector = page.getByRole('region', {name: 'Vektör harita görünümü (MapLibre GL)'});
         await expect(vector.locator('canvas')).toBeVisible();
         await expect(page).toHaveURL(/lat=/);
@@ -259,6 +258,45 @@ test.describe('Map state and legend', () => {
         await page.waitForTimeout(1000);
         expect(workerErrors).toEqual([]);
     });
+});
+
+/** Switches the map to the MapLibre engine through the layers popover. */
+const switchToVector = async (page: import('@playwright/test').Page) => {
+    await page.getByRole('button', {name: /^Katmanlar/}).click();
+    const layers = page.getByRole('group', {name: 'Harita katmanları'});
+    // The radio is visually hidden inside its card; click the card, as a user does.
+    await layers.getByText('Vektör', {exact: true}).click();
+    await expect(layers.getByRole('radio', {name: /Vektör/})).toBeChecked();
+    await page.keyboard.press('Escape');
+};
+
+test('layers popover switches overlays and closes back to its button', async ({page}) => {
+    await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPharmacies),
+    }));
+    await page.goto('/?map=nobetci-eczaneler');
+    const button = page.getByRole('button', {name: /^Katmanlar/});
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const layers = page.getByRole('group', {name: 'Harita katmanları'});
+    await expect(layers.getByRole('radio', {name: /Raster/})).toBeChecked();
+    await layers.getByRole('switch', {name: /Isı haritası/}).check();
+    await expect(page).toHaveURL(/heat=1/);
+    await expect(page.getByRole('list', {name: 'Harita göstergesi'})).toContainText('Yoğunluk');
+    // Without a location the nearby switch explains why it is off.
+    await expect(layers.getByRole('switch', {name: /Yakınımdakiler/})).toBeDisabled();
+
+    await page.keyboard.press('Escape');
+    await expect(layers).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(button).toContainText('1');
+
+    // A click on the map closes it too.
+    await button.click();
+    await page.mouse.click(900, 300);
+    await expect(layers).toBeHidden();
 });
 
 test('plans a route in the side panel instead of a dialog', async ({page}) => {
@@ -335,8 +373,7 @@ test.describe('Vector overlays', () => {
         }));
 
         await page.goto('/?map=nobetci-eczaneler&heat=1&nearby=1&radius=5');
-        const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
-        await sidebar.getByRole('button', {name: 'Raster'}).click();
+        await switchToVector(page);
         const vector = page.getByRole('region', {name: 'Vektör harita görünümü (MapLibre GL)'});
         await expect(vector.locator('canvas')).toBeVisible();
 
@@ -377,7 +414,7 @@ test('switching to the vector view right after load raises no page error', async
     }));
     await page.goto('/?map=nobetci-eczaneler');
     await expect(page.locator('.km-marker').first()).toBeVisible();
-    await page.getByRole('complementary', {name: 'Harita kontrol paneli'}).getByRole('button', {name: 'Raster'}).click();
+    await switchToVector(page);
     await expect(page.locator('.maplibregl-canvas')).toBeVisible();
     await page.waitForTimeout(800);
     expect(errors).toEqual([]);
