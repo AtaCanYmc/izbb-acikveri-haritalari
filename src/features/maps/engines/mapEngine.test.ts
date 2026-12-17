@@ -5,12 +5,21 @@ import {
     buildMeasurementLayerSpec,
     buildNearbyRadiusLayerSpec,
     buildRouteLayerSpec,
+    buildUserLocationLayerSpec,
     clampZoom,
     isValidGeoBounds,
     selectRecommendedEngine,
 } from './mapEngine.ts';
 import {createLeafletMapEngine, type LeafletMapLike} from './leafletMapEngine.ts';
-import {createMapLibreMapEngine, type MapLibreMapLike, type MapLibreSourceLike} from './mapLibreMapEngine.ts';
+import {
+    buildMapLibreLayerConfigs,
+    createMapLibreMapEngine,
+    geodesicCircleRing,
+    toMapLibreSourceData,
+    type MapLibreMapLike,
+    type MapLibreSourceLike,
+} from './mapLibreMapEngine.ts';
+import {computeHeatmapCells} from '../utils/geospatial.ts';
 import {calculateRouteSummary} from '../domain/routePlanner.ts';
 import {measurePointToPoint} from '../utils/geospatial.ts';
 import type {MapPoint} from '../types/mapData.ts';
@@ -147,5 +156,75 @@ describe('MapEngine contract & Leaflet / MapLibre GL parity', () => {
         expect(engine.listLayerIds()).toEqual([]);
         expect(map.removeLayer).toHaveBeenCalledTimes(1);
         expect(map.removeSource).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws MapLibre overlays as real GL layers', () => {
+        const heat = buildMapLibreLayerConfigs(buildHeatmapLayerSpec(computeHeatmapCells([P1, P2], 15)));
+        expect(heat.map((l) => l.type)).toEqual(['heatmap']);
+
+        const radiusSpec = buildNearbyRadiusLayerSpec([38.42, 27.14], 2)!;
+        expect(buildMapLibreLayerConfigs(radiusSpec).map((l) => l.type)).toEqual(['fill', 'line']);
+        const polygon = toMapLibreSourceData(radiusSpec).features[0].geometry;
+        expect(polygon.type).toBe('Polygon');
+
+        const measurement = measurePointToPoint(P1, P2)!;
+        const lineLayers = buildMapLibreLayerConfigs(buildMeasurementLayerSpec(measurement));
+        expect(lineLayers.map((l) => l.type)).toEqual(['line', 'symbol']);
+        // "8 6" px dashes at width 3 become line-width units
+        expect((lineLayers[0].paint as Record<string, unknown>)['line-dasharray']).toEqual([8 / 3, 2]);
+    });
+
+    it('builds a closed geodesic ring at the requested radius', () => {
+        const ring = geodesicCircleRing(27.14, 38.42, 1000, 32);
+        expect(ring).toHaveLength(33);
+        expect(ring[0][0]).toBeCloseTo(ring[32][0], 9);
+        expect(ring[0][1]).toBeCloseTo(ring[32][1], 9);
+        // Due north by 1 km is ~0.008993° of latitude
+        expect(ring[0][1] - 38.42).toBeCloseTo(1000 / 111_195, 4);
+        expect(ring[0][0]).toBeCloseTo(27.14, 6);
+    });
+
+    it('inserts overlays below the data layer unless aboveData is set', () => {
+        const {map, layers} = createMockMapLibreMap(true);
+        layers.add('clusters');
+        const engine = createMapLibreMapEngine(map, {beforeLayerId: 'clusters'});
+
+        engine.addLayer(buildNearbyRadiusLayerSpec([38.42, 27.14], 1)!);
+        expect(map.addLayer).toHaveBeenNthCalledWith(1, expect.objectContaining({type: 'fill'}), 'clusters');
+        expect(map.addLayer).toHaveBeenNthCalledWith(2, expect.objectContaining({type: 'line'}), 'clusters');
+
+        engine.addLayer(buildUserLocationLayerSpec([38.42, 27.14])!);
+        expect(map.addLayer).toHaveBeenLastCalledWith(expect.objectContaining({id: 'engine-lyr-overlay-user-location'}));
+
+        engine.removeLayer('overlay-nearby-radius');
+        expect(layers.has('engine-lyr-overlay-nearby-radius')).toBe(false);
+        expect(layers.has('engine-lyr-overlay-nearby-radius-outline')).toBe(false);
+        expect(buildUserLocationLayerSpec([Number.NaN, 27])).toBeNull();
+    });
+
+    it('redraws an overlay after a style swap dropped its layers', () => {
+        const {map, layers, sources} = createMockMapLibreMap(true);
+        const engine = createMapLibreMapEngine(map);
+        const spec = buildMeasurementLayerSpec(measurePointToPoint(P1, P2)!);
+        engine.addLayer(spec);
+        layers.clear();
+        sources.clear();
+        engine.addLayer(spec);
+        expect(map.addSource).toHaveBeenCalledTimes(2);
+        expect(layers.has('engine-lyr-overlay-measurement')).toBe(true);
+    });
+
+    it('keeps the line when its label layer cannot be added', () => {
+        const {map, layers} = createMockMapLibreMap(true);
+        map.addLayer.mockImplementation((cfg) => {
+            if (cfg.type === 'symbol') throw new Error('no glyphs');
+            layers.add(String(cfg.id));
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const engine = createMapLibreMapEngine(map);
+        engine.addLayer(buildMeasurementLayerSpec(measurePointToPoint(P1, P2)!));
+        expect(layers.has('engine-lyr-overlay-measurement')).toBe(true);
+        expect(engine.hasLayer('overlay-measurement')).toBe(true);
+        warn.mockRestore();
     });
 });

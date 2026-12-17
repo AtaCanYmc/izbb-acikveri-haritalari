@@ -126,13 +126,12 @@ export const MapLegend = ({
                     {hasUserLocation && (
                         <Item swatch={<Dot color="#2563eb" ring="#ffffff" size={10}/>}>Konumunuz</Item>
                     )}
-                    {/* Heatmap, nearby radius and measurement are drawn by the raster view only. */}
-                    {engine === 'raster' && nearbyRadiusKm !== null && (
+                    {nearbyRadiusKm !== null && (
                         <Item swatch={<span className="block h-3.5 w-3.5 rounded-full border-2 border-dashed" style={{borderColor: '#0284c7', backgroundColor: 'rgba(56, 189, 248, 0.15)'}}/>}>
                             Yakınımda: {nearbyRadiusKm} km
                         </Item>
                     )}
-                    {engine === 'raster' && showHeatmap && (
+                    {showHeatmap && (
                         <Item swatch={<span className="block h-2.5 w-6 rounded-full" style={{background: 'linear-gradient(to right, #0ea5e9, #f97316, #ef4444)'}}/>}>
                             Yoğunluk (düşük → yüksek)
                         </Item>
@@ -140,7 +139,7 @@ export const MapLegend = ({
                     {hasRoute && (
                         <Item swatch={<span className="block h-0 w-6 border-t-[3px]" style={{borderColor: '#6d28d9'}}/>}>Çok duraklı rota</Item>
                     )}
-                    {engine === 'raster' && hasMeasurement && (
+                    {hasMeasurement && (
                         <Item swatch={<span className="block h-0 w-6 border-t-2 border-dashed" style={{borderColor: '#7c3aed'}}/>}>Mesafe ölçümü</Item>
                     )}
                 </ul>

@@ -22,6 +22,8 @@ export interface GeoJSONLayerSpec {
     kind: 'points' | 'polyline' | 'circle' | 'heatmap';
     data: GeoJSON.FeatureCollection;
     style?: GeoJSONLayerStyle;
+    /** MapLibre only: draw above the data points instead of below them. */
+    aboveData?: boolean;
 }
 
 /**
@@ -194,5 +196,29 @@ export const buildRouteLayerSpec = (
             label: `Rota: ${routeSummary.formattedTotalDistance}`,
             permanentLabel: false,
         },
+    };
+};
+
+/** The user's position as a single dot, drawn above the data. */
+export const buildUserLocationLayerSpec = (
+    location: [number, number],
+    id = 'overlay-user-location',
+): GeoJSONLayerSpec | null => {
+    if (!isValidCoordinate(location[0], location[1])) {
+        return null;
+    }
+    return {
+        id,
+        kind: 'points',
+        aboveData: true,
+        data: {
+            type: 'FeatureCollection',
+            features: [{
+                type: 'Feature',
+                geometry: {type: 'Point', coordinates: [location[1], location[0]]},
+                properties: {label: 'Konumunuz'},
+            }],
+        },
+        style: {color: '#ffffff', fillColor: '#2563eb', weight: 3, fillOpacity: 1},
     };
 };
