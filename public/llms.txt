@@ -16,17 +16,20 @@
 - [Otoparklar](https://izmirharitalari.atacanymc.com.tr/?map=otoparklar): İzelman ve belediye otoparkları canlı doluluk oranları ve konumları.
 - [WiZmirNET](https://izmirharitalari.atacanymc.com.tr/?map=wizmirnet): İzmir genelindeki ücretsiz belediye Wi-Fi erişim noktaları.
 
-## Kategori Dağılımı (42 Harita Katmanı)
-- Sağlık: Nöbetçi Eczaneler, Tüm Eczaneler, Hastaneler, Aile Sağlığı Merkezleri, Veterinerlikler
-- Ulaşım: Otopark Dolulukları, Vapur İskeleleri, Tren Garları, Taksi Durakları
-- Afet: Afet ve Acil Durum Toplanma Alanları
-- Dijital Hizmetler: WiZmirNET Ücretsiz İnternet Noktaları
-- Eğitim: Üniversiteler, Liseler, Anaokulları
-- Rekreasyon: Plajlar, Hamamlar, Kaplıcalar, Fuar Alanları
-- Kültür: Müzeler, Kütüphaneler, Kültür Merkezleri, Sinemalar, Tiyatrolar, Opera & Bale, Konser Salonları
-- Tarih: Antik Kentler, Köşk ve Konaklar, Heykeller ve Anıtlar, Tarihi Çarşı & Hanlar, Tarihi Su Yapıları
-- Yaşam & Yönetim: Semt Pazarları, Muhtarlıklar, İzBB Hizmet Binaları
+## Kategori Dağılımı (42 Harita Katmanı, 11 Kategori)
+- Sağlık (5): Nöbetçi Eczaneler, Tüm Eczaneler, Hastaneler, Aile Sağlığı Merkezleri, Veterinerlikler
+- Ulaşım (6): Otoparklar, Taksi Durakları, Tren Garları, Vapur İskeleleri, BİSİM Bisiklet İstasyonları, Otobüs Terminalleri
+- Kültür (8): Kütüphaneler, Kültür Merkezleri, Opera ve Bale, Galeriler ve Salonlar, Senfoni Orkestrası, Sinemalar, Tiyatrolar, Müzeler
+- Tarih (7): Antik Kentler, Antik Yapılar, Köşk ve Konaklar, Kule, Anıt ve Heykeller, Tarihi Çarşı ve Hanlar, Tarihi Su Yapıları, Tarihi Yapılar
+- Rekreasyon (6): Plajlar, Hamamlar, Kaplıcalar, Fuar Alanları, Spor Salonları, Stadyumlar
+- Eğitim (3): Üniversiteler, Liseler, Anaokulları
+- Afet (2): Afet Toplanma Alanları, İtfaiye Grupları
+- Yaşam (2): Semt Pazarları, İzmir Meydanları
+- Belediye (1): İzBB Hizmet Noktaları
+- Yönetim (1): Muhtarlıklar
+- Dijital Hizmetler (1): WiZmirNET Noktaları
 
 ## Parametreler ve Entegrasyon
 - Harita seçimi URL parametresi: `?map=<map-id>` (Örn: `?map=nobetci-eczaneler`)
+- Kamera ve filtre parametreleri: `lat`, `lng`, `z`, `q`, `district`, `neighborhood`, `nearby`, `radius`, `heat` (Örn: `?map=otoparklar&lat=38.42370&lng=27.14280&z=14`)
 - Detaylı katalog: https://izmirharitalari.atacanymc.com.tr/llms-full.txt
