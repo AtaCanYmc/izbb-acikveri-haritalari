@@ -1,10 +1,37 @@
-import {useEffect, useRef, useState} from 'react';
-import {Download, Code, ArrowLeft, Search, X, Check, Sun, Moon, Contrast} from 'lucide-react';
+import {memo, useEffect, useRef, useState} from 'react';
+import {Download, Code, ArrowLeft, Search, X, Check, Sun, Moon, Contrast, RefreshCw, ExternalLink, AlertTriangle} from 'lucide-react';
 import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
+import type {MapDataSourceState} from '../hooks/useOpenDataMapPage.ts';
 import type {MapDefinition, MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
+import {sanitizeUrl} from '../../../utils/security.ts';
 import Footer from '../../../components/footer/footer.tsx';
+
+const groupedMapRegistry: Array<{ category: string; maps: MapDefinition[] }> = Array.from(
+    mapRegistry.reduce((acc, item) => {
+        const list = acc.get(item.category) ?? [];
+        list.push(item);
+        acc.set(item.category, list);
+        return acc;
+    }, new Map<string, MapDefinition[]>()).entries(),
+).map(([category, maps]) => ({category, maps}));
+
+const formatUpdatedTime = (timestamp: number | null): string | null => {
+    if (!timestamp || !Number.isFinite(timestamp)) {
+        return null;
+    }
+    try {
+        return new Date(timestamp).toLocaleString('tr-TR', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    } catch {
+        return null;
+    }
+};
 
 interface OpenDataSidebarProps {
     mapDefinition: MapDefinition;
@@ -25,6 +52,10 @@ interface OpenDataSidebarProps {
     onToggleHighContrast?: () => void;
     onDownload: () => void;
     onOpenDeveloperDocs: () => void;
+    dataSource?: MapDataSourceState;
+    lastUpdatedAt?: number | null;
+    errorMessage?: string | null;
+    onReloadData?: () => void;
 }
 
 const Header = ({
@@ -182,18 +213,15 @@ const Header = ({
                                 : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-sky-500'
                         )}
                     >
-                        {Array.from(new Map(mapRegistry.map((m) => [m.category, m])).entries()).map(([category]) => {
-                            const mapsInCategory = mapRegistry.filter((m) => m.category === category);
-                            return (
-                                <optgroup key={category} label={category}>
-                                    {mapsInCategory.map((m) => (
-                                        <option key={m.id} value={m.id}>
-                                            {m.title}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                            );
-                        })}
+                        {groupedMapRegistry.map(({category, maps}) => (
+                            <optgroup key={category} label={category}>
+                                {maps.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                        {m.title}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        ))}
                     </select>
                     <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
                         <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -236,7 +264,128 @@ const Header = ({
     );
 };
 
-const PointCard = ({
+const DataFreshnessBar = memo(({
+    mapDefinition,
+    dataSource,
+    lastUpdatedAt,
+    loading,
+    onReloadData,
+    isDarkMode,
+}: {
+    mapDefinition: MapDefinition;
+    dataSource?: MapDataSourceState;
+    lastUpdatedAt?: number | null;
+    loading: boolean;
+    onReloadData?: () => void;
+    isDarkMode: boolean;
+}) => {
+    const formattedTime = formatUpdatedTime(lastUpdatedAt ?? null);
+    const safeSourceUrl = sanitizeUrl(mapDefinition.sourceUrl);
+
+    const statusBadge = (() => {
+        if (dataSource === 'live') {
+            return {
+                label: 'Canlı Veri',
+                className: isDarkMode
+                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/70'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            };
+        }
+        if (dataSource === 'cache') {
+            return {
+                label: 'Önbellek',
+                className: isDarkMode
+                    ? 'bg-sky-950/60 text-sky-300 border-sky-800/70'
+                    : 'bg-sky-50 text-sky-700 border-sky-200',
+            };
+        }
+        if (dataSource === 'stale-cache') {
+            return {
+                label: 'Çevrimdışı (Eski)',
+                className: isDarkMode
+                    ? 'bg-amber-950/60 text-amber-300 border-amber-800/70'
+                    : 'bg-amber-50 text-amber-800 border-amber-200',
+            };
+        }
+        if (dataSource === 'error') {
+            return {
+                label: 'Bağlantı Hatası',
+                className: isDarkMode
+                    ? 'bg-rose-950/60 text-rose-300 border-rose-800/70'
+                    : 'bg-rose-50 text-rose-700 border-rose-200',
+            };
+        }
+        return null;
+    })();
+
+    return (
+        <div
+            className={clsx(
+                'px-4 py-2 border-b text-[10px] flex flex-col gap-1.5 shrink-0',
+                isDarkMode ? 'bg-slate-900/70 border-slate-800 text-slate-400' : 'bg-slate-50/80 border-slate-200 text-slate-600'
+            )}
+        >
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                    {statusBadge && (
+                        <span className={clsx('px-1.5 py-0.5 rounded border font-semibold shrink-0', statusBadge.className)}>
+                            {statusBadge.label}
+                        </span>
+                    )}
+                    {formattedTime && (
+                        <span className="truncate font-mono opacity-85" title={`Son güncelleme: ${formattedTime}`}>
+                            {formattedTime}
+                        </span>
+                    )}
+                </div>
+                {onReloadData && (
+                    <button
+                        type="button"
+                        onClick={onReloadData}
+                        disabled={loading}
+                        aria-label="Verileri yenile"
+                        title="Verileri yenile"
+                        className={clsx(
+                            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-medium transition-colors shrink-0 disabled:opacity-50',
+                            isDarkMode
+                                ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        )}
+                    >
+                        <RefreshCw size={10} className={loading ? 'animate-spin' : ''} />
+                        <span>Yenile</span>
+                    </button>
+                )}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+                <a
+                    href={safeSourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={clsx(
+                        'inline-flex items-center gap-1 truncate hover:underline',
+                        isDarkMode ? 'text-sky-400' : 'text-sky-700'
+                    )}
+                    title={mapDefinition.sourceLabel}
+                >
+                    <span className="truncate">{mapDefinition.sourceLabel}</span>
+                    <ExternalLink size={10} className="shrink-0" />
+                </a>
+                <span
+                    className={clsx(
+                        'px-1.5 py-0.5 rounded font-mono font-semibold shrink-0',
+                        isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200/70 text-slate-700'
+                    )}
+                    title="İzmir Büyükşehir Belediyesi Açık Veri Lisansı: CC BY 4.0"
+                >
+                    CC BY 4.0
+                </span>
+            </div>
+        </div>
+    );
+});
+
+const PointCard = memo(({
     point,
     optionId,
     isSelected,
@@ -324,7 +473,7 @@ const PointCard = ({
             </div>
         </div>
     );
-};
+});
 
 const PointsList = ({
     mapDefinition,
@@ -334,7 +483,10 @@ const PointsList = ({
     onCloseSidebar,
     loading,
     isDarkMode,
-}: Pick<OpenDataSidebarProps, 'mapDefinition' | 'points' | 'selectedPoint' | 'onSelectPoint' | 'onCloseSidebar' | 'loading' | 'isDarkMode'>) => {
+    dataSource,
+    errorMessage,
+    onReloadData,
+}: Pick<OpenDataSidebarProps, 'mapDefinition' | 'points' | 'selectedPoint' | 'onSelectPoint' | 'onCloseSidebar' | 'loading' | 'isDarkMode' | 'dataSource' | 'errorMessage' | 'onReloadData'>) => {
     const [focusedIndex, setFocusedIndex] = useState(0);
     const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -389,6 +541,28 @@ const PointsList = ({
         );
     }
 
+    if (points.length === 0 && dataSource === 'error') {
+        return (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-xs text-slate-400 gap-2.5">
+                <AlertTriangle size={24} className="text-rose-500" />
+                <p className="font-semibold text-slate-700 dark:text-slate-200">Veriler yüklenemedi</p>
+                <p className="text-[11px] max-w-xs">
+                    {errorMessage || 'API servisine şu anda ulaşılamıyor. Lütfen bağlantınızı kontrol edip tekrar deneyin.'}
+                </p>
+                {onReloadData && (
+                    <button
+                        type="button"
+                        onClick={onReloadData}
+                        className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition-colors"
+                    >
+                        <RefreshCw size={12} />
+                        <span>Tekrar Dene</span>
+                    </button>
+                )}
+            </div>
+        );
+    }
+
     if (points.length === 0) {
         return (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-xs text-slate-400">
@@ -436,7 +610,7 @@ const PointsList = ({
     );
 };
 
-export const OpenDataSidebar = (props: OpenDataSidebarProps) => {
+export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
     const {
         mapDefinition,
         activeMapId,
@@ -456,6 +630,10 @@ export const OpenDataSidebar = (props: OpenDataSidebarProps) => {
         onToggleHighContrast,
         onDownload,
         onOpenDeveloperDocs,
+        dataSource,
+        lastUpdatedAt,
+        errorMessage,
+        onReloadData,
     } = props;
 
     return (
@@ -484,6 +662,14 @@ export const OpenDataSidebar = (props: OpenDataSidebarProps) => {
                     onDownload={onDownload}
                     onOpenDeveloperDocs={onOpenDeveloperDocs}
                 />
+                <DataFreshnessBar
+                    mapDefinition={mapDefinition}
+                    dataSource={dataSource}
+                    lastUpdatedAt={lastUpdatedAt}
+                    loading={loading}
+                    onReloadData={onReloadData}
+                    isDarkMode={isDarkMode}
+                />
                 <PointsList
                     mapDefinition={mapDefinition}
                     points={points}
@@ -492,9 +678,12 @@ export const OpenDataSidebar = (props: OpenDataSidebarProps) => {
                     onCloseSidebar={onCloseSidebar}
                     loading={loading}
                     isDarkMode={isDarkMode}
+                    dataSource={dataSource}
+                    errorMessage={errorMessage}
+                    onReloadData={onReloadData}
                 />
                 <Footer isDarkMode={isDarkMode} />
             </div>
         </aside>
     );
-};
+});

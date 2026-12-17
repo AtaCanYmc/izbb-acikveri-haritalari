@@ -13,9 +13,10 @@ export default defineConfig({
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/openapi\.izmir\.bel\.tr\/api\/.*/i,
-                        handler: 'StaleWhileRevalidate',
+                        handler: 'NetworkFirst',
                         options: {
                             cacheName: 'izbb-open-data-api',
+                            networkTimeoutSeconds: 8,
                             expiration: {
                                 maxEntries: 60,
                                 maxAgeSeconds: 24 * 60 * 60,

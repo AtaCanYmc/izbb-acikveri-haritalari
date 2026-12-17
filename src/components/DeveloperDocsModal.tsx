@@ -151,18 +151,28 @@ export const DeveloperDocsModal = ({isOpen, onClose, isDarkMode}: DeveloperDocsM
                             SDK asenkron Promise tabanlıdır:
                         </p>
                         <CodeBlock 
-                            code={`import { IzmirClient } from "izmir-open-data-js";
+                            code={`import { IzmirAPI, toGeoJSON, extractCoordinates } from "izmir-open-data-js";
 
-// Nöbetçi eczaneleri çekme
-const pharmacies = await IzmirClient.eczaneler.getNobetciList();
-console.log(pharmacies[0].Adi, pharmacies[0].Telefon);
+const api = new IzmirAPI({ timeoutMs: 12000, retry: { retries: 2 } });
 
-// Otopark doluluk oranlarını sorgulama
-const parkings = await IzmirClient.otopark.getList();
-const alsancak = parkings.find(p => p.name.includes("Alsancak"));
-console.log(alsancak?.occupancy?.total?.free);`}
+// Nöbetçi eczaneleri çekme ve RFC 7946 GeoJSON'a dönüştürme
+const pharmacies = await api.eczaneler.getNobetciList();
+const geojson = toGeoJSON(pharmacies);
+
+// Koordinat çıkarma ([boylam, enlem] sıralaması)
+const coords = extractCoordinates(pharmacies[0]);`}
                             isDarkMode={isDarkMode} 
                         />
+                    </section>
+
+                    <section>
+                        <h3 className="font-bold text-sm mb-1.5">API Kullanım Şartları ve Veri Lisansı</h3>
+                        <p className={isDarkMode ? "text-slate-400" : "text-slate-600"}>
+                            Tüm harita verileri İzmir Büyükşehir Belediyesi Açık Veri Portalı (acikveri.bizizmir.com) üzerinden{' '}
+                            <strong className={isDarkMode ? "text-slate-200" : "text-slate-800"}>CC BY 4.0</strong> lisansı ile
+                            sunulmaktadır. Verileri yeniden kullanırken kaynak kurum atfı yapılmalı, yüksek frekanslı isteklerde
+                            istemci önbelleklemesi kullanılmalıdır.
+                        </p>
                     </section>
                     
                     <section>

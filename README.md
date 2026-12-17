@@ -50,12 +50,14 @@ Uygulama, belediye açık veri servislerinden çekilen ham veriyi normalize eder
 
 ```mermaid
 flowchart TD
-    API["İzmir Açık Veri Portalı REST API"] --> Client["izmir-open-data-js SDK"]
-    Client --> Normalizer["mapPointBuilders & Normalizer"]
-    Normalizer --> Registry["Map Registry (36 Veri Kümesi)"]
-    Registry --> State["React Application State"]
-    State --> View["OpenDataMap (React Leaflet)"]
-    State --> Cluster["Leaflet MarkerCluster Engine"]
+    API["İzmir Açık Veri Portalı REST / CKAN API"] --> Client["izmir-open-data-js v2.4.0 SDK"]
+    Client --> Validation["Zod Şema Doğrulama & Timeout/Retry"]
+    Validation --> Adapter["Map Data Adapter (toGeoJSON / extractCoordinates)"]
+    Adapter --> Registry["Map Registry (36 Veri Kümesi)"]
+    Registry --> Cache["Çevrimdışı Önbellek & Güncellik Durumu"]
+    Cache --> State["React Application State"]
+    State --> View["Lazy OpenDataMap (React Leaflet + Mobil Preset)"]
+    State --> Cluster["Leaflet MarkerCluster / WebWorker Engine"]
     State --> Export["Veri Dışa Aktarımı (PNG, GeoJSON, CSV, JSON, HTML)"]
     Tiles["OpenStreetMap / CARTO Basemaps (Voyager & Dark)"] --> View
 ```
@@ -74,9 +76,9 @@ flowchart TD
     │   ├── config/             # mapRegistry.ts (36 katman tanımı)
     │   ├── hooks/              # useOpenDataMapPage, useLocationPermission, useMapQueryParam
     │   ├── pages/              # OpenDataMapPage.tsx
-    │   ├── services/           # izmirOpenDataClient.ts, mapDataLoaders.ts
+    │   ├── services/           # izmirOpenDataClient.ts, mapDataSchemas.ts, mapDataAdapter.ts, mapDataLoaders.ts
     │   ├── types/              # mapData.ts
-    │   └── utils/              # categoryMeta, mapLinks, mapPointBuilders, mapTileConfig, searchUtils
+    │   └── utils/              # categoryMeta, mapLinks, mapPerformance, mapPointBuilders, mapTileConfig, offlineCache, searchUtils, viewportBounds
     └── utils/                  # assetUtils.ts, dateUtils.ts, security.ts
 ```
 
@@ -124,7 +126,10 @@ Uygulama toplam 36 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Kullanıcı Konumu:** Tarayıcı Geolocation API üzerinden anlık koordinat tespiti ve yarıçap odaklaması.
 - **Arama ve Filtreleme:** İlçe, mahalle ve mekan adına göre istemci tarafında anlık veri filtreleme.
 - **Veri Dışa Aktarma:** Seçili harita verilerini PNG ekran görüntüsü, GeoJSON, CSV, JSON veya tek dosyalık çevrimdışı HTML harita formatında indirme.
-- **PWA Desteği:** `vite-plugin-pwa` ile çevrimdışı önbellekleme ve mobil cihazlara doğrudan kurulabilirlik.
+- **Veri Güvenilirliği ve GeoJSON Katmanı:** `izmir-open-data-js` v2.4.0 (`toGeoJSON`, `extractCoordinates`) ve Zod çalışma zamanı doğrulaması, `(0, 0)`/hatalı koordinat temizliği, mükerrer nokta ayıklama ve timeout/retry mekanizması.
+- **Veri Güncelliği ve Atıf:** Her haritada canlı/önbellek/çevrimdışı kaynak göstergesi, son güncelleme zamanı, manuel yenileme ve veri seti bazlı **CC BY 4.0** kaynak bağlantısı.
+- **Performans ve Mobil Optimizasyon:** İsteğe bağlı (`React.lazy`) harita ve dışa aktarım yüklemesi, WebWorker kümeleme ve mobil cihazlar için hafifletilmiş harita render ön ayarı.
+- **PWA Desteği:** `vite-plugin-pwa` (`NetworkFirst` API önbellekleme stratejisi) ile çevrimdışı önbellekleme ve mobil cihazlara doğrudan kurulabilirlik.
 
 ---
 
@@ -133,7 +138,7 @@ Uygulama toplam 36 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Çekirdek:** React 19, TypeScript 5.9, Vite 7
 - **Harita Kütüphaneleri:** Leaflet 1.9, React-Leaflet 5, Leaflet MarkerCluster 1.5
 - **Stil ve Arayüz:** Tailwind CSS v4, Lucide React
-- **Veri Sağlayıcı:** `izmir-open-data-js`
+- **Veri Sağlayıcı ve Doğrulama:** `izmir-open-data-js` v2.4.0, Zod
 - **Test ve Tip Kontrolü:** Vitest 5.1, ESLint 9, TypeScript `tsc`
 
 ---
@@ -224,7 +229,13 @@ GitHub Actions üzerinde çalışan otomatik iş akışları:
 
 ## Veri Kaynağı ve Lisans
 
-Harita verileri [İzmir Büyükşehir Belediyesi Açık Veri Portalı](https://acikveri.bizizmir.com) üzerinden sağlanmaktadır. Veriler portalın açık veri politikalarına ve CC BY 4.0 lisansına tabidir.
+Harita verileri [İzmir Büyükşehir Belediyesi Açık Veri Portalı](https://acikveri.bizizmir.com) üzerinden sağlanmaktadır. Veriler portalın açık veri politikalarına ve **CC BY 4.0** lisansına tabidir.
+
+### API Kullanım Şartları
+
+- Her harita panelinde ilgili veri kümesinin doğrudan portal bağlantısı ve **CC BY 4.0** atfı gösterilir.
+- İstemci, belediye servislerine gereksiz yük bindirmemek için 6 saatlik yerel önbellek (TTL) ve `NetworkFirst` Workbox önbelleklemesi kullanır.
+- Üçüncü parti uygulamalarda veriler yeniden kullanılırken İzmir Büyükşehir Belediyesi Açık Veri Portalı kaynak gösterilmelidir.
 
 Uygulama kaynak kodları **Apache License 2.0** kapsamında lisanslanmıştır. Detaylı bilgi için [LICENSE.md](LICENSE.md) dosyasını inceleyebilirsiniz.
 

@@ -1,6 +1,12 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import type {MapPoint} from '../types/mapData.ts';
-import {getFrequentMapIds, readCachedMapPoints, recordMapView, writeCachedMapPoints} from './offlineCache.ts';
+import {
+    getFrequentMapIds,
+    readCachedMapEntry,
+    readCachedMapPoints,
+    recordMapView,
+    writeCachedMapPoints,
+} from './offlineCache.ts';
 
 class MemoryStorage implements Storage {
     private store = new Map<string, string>();
@@ -45,13 +51,31 @@ describe('offlineCache', () => {
     });
 
     it('writes and reads fresh cached map points and supports stale offline fallback', () => {
-        writeCachedMapPoints('nobetci-eczaneler', samplePoints);
+        const updatedAt = writeCachedMapPoints('nobetci-eczaneler', samplePoints);
+        expect(updatedAt).toBeGreaterThan(0);
         expect(readCachedMapPoints('nobetci-eczaneler')).toEqual(samplePoints);
         expect(readCachedMapPoints('nobetci-eczaneler', {ttlMs: -1})).toBeNull();
         expect(readCachedMapPoints('nobetci-eczaneler', {ttlMs: -1, allowStale: true})).toEqual(samplePoints);
     });
 
-    it('tracks frequently viewed categories in descending order', () => {
+    it('returns full cache metadata (updatedAt, isFresh, ttlMs) via readCachedMapEntry', () => {
+        writeCachedMapPoints('otoparklar', samplePoints);
+        const freshEntry = readCachedMapEntry('otoparklar');
+        expect(freshEntry).not.toBeNull();
+        expect(freshEntry?.isFresh).toBe(true);
+        expect(freshEntry?.points).toEqual(samplePoints);
+
+        const staleEntry = readCachedMapEntry('otoparklar', {ttlMs: -1, allowStale: true});
+        expect(staleEntry?.isFresh).toBe(false);
+        expect(staleEntry?.points).toEqual(samplePoints);
+    });
+
+    it('handles corrupted JSON in storage gracefully', () => {
+        globalThis.localStorage.setItem('izbb-map-cache:broken', '{not-valid-json');
+        expect(readCachedMapEntry('broken', {allowStale: true})).toBeNull();
+    });
+
+    it('tracks frequently viewed categories in descending order and evicts least frequent over cap', () => {
         recordMapView('otoparklar');
         recordMapView('nobetci-eczaneler');
         recordMapView('nobetci-eczaneler');
@@ -60,5 +84,11 @@ describe('offlineCache', () => {
         recordMapView('otoparklar');
 
         expect(getFrequentMapIds(2)).toEqual(['nobetci-eczaneler', 'otoparklar']);
+
+        // Write 9 datasets (> MAX_CACHED_DATASETS = 8); least-viewed should be evicted
+        for (let i = 0; i < 9; i++) {
+            writeCachedMapPoints(`map-${i}`, samplePoints);
+        }
+        expect(readCachedMapPoints('map-8')).toEqual(samplePoints);
     });
 });

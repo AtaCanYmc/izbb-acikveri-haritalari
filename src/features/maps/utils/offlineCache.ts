@@ -3,11 +3,18 @@ import type {MapPoint} from '../types/mapData.ts';
 const CACHE_PREFIX = 'izbb-map-cache:';
 const FREQ_KEY = 'izbb-map-freq';
 const MAX_CACHED_DATASETS = 8;
-const DEFAULT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+export const DEFAULT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 interface CachedDataset {
     updatedAt: number;
     points: MapPoint[];
+}
+
+export interface CachedMapEntry {
+    points: MapPoint[];
+    updatedAt: number;
+    isFresh: boolean;
+    ttlMs: number;
 }
 
 const getStorage = (): Storage | null => {
@@ -57,10 +64,10 @@ export const getFrequentMapIds = (limit = 5): string[] => {
         .map(([id]) => id);
 };
 
-export const readCachedMapPoints = (
+export const readCachedMapEntry = (
     mapId: string,
-    {allowStale = false, ttlMs = DEFAULT_TTL_MS}: { allowStale?: boolean; ttlMs?: number } = {},
-): MapPoint[] | null => {
+    {allowStale = false, ttlMs = DEFAULT_CACHE_TTL_MS}: { allowStale?: boolean; ttlMs?: number } = {},
+): CachedMapEntry | null => {
     const storage = getStorage();
     if (!storage) return null;
 
@@ -75,18 +82,32 @@ export const readCachedMapPoints = (
         if (!isFresh && !allowStale) {
             return null;
         }
-        return parsed.points;
+        return {
+            points: parsed.points,
+            updatedAt: parsed.updatedAt,
+            isFresh,
+            ttlMs,
+        };
     } catch {
         return null;
     }
 };
 
-export const writeCachedMapPoints = (mapId: string, points: MapPoint[]): void => {
+export const readCachedMapPoints = (
+    mapId: string,
+    options: { allowStale?: boolean; ttlMs?: number } = {},
+): MapPoint[] | null => {
+    const entry = readCachedMapEntry(mapId, options);
+    return entry ? entry.points : null;
+};
+
+export const writeCachedMapPoints = (mapId: string, points: MapPoint[]): number => {
+    const updatedAt = Date.now();
     const storage = getStorage();
-    if (!storage) return;
+    if (!storage) return updatedAt;
 
     const payload: CachedDataset = {
-        updatedAt: Date.now(),
+        updatedAt,
         points,
     };
 
@@ -117,4 +138,6 @@ export const writeCachedMapPoints = (mapId: string, points: MapPoint[]): void =>
     } catch {
         // Storage quota exceeded — fail silently without blocking map render
     }
+
+    return updatedAt;
 };

@@ -1,12 +1,9 @@
 import {ChevronLeft, Menu, ArrowLeft, Layers} from 'lucide-react';
 import {toast, Toaster} from 'react-hot-toast';
-import {useRef, useState, useCallback} from 'react';
+import {lazy, Suspense, useRef, useState, useCallback} from 'react';
 import clsx from 'clsx';
-import html2canvas from 'html2canvas';
 import {HomePage} from '../components/HomePage.tsx';
-import {DownloadModal} from '../components/DownloadModal.tsx';
 import {DeveloperDocsModal} from '../../../components/DeveloperDocsModal.tsx';
-import {OpenDataMap} from '../components/OpenDataMap.tsx';
 import {LocationPermissionWarning} from '../components/LocationPermissionWarning.tsx';
 import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
 import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
@@ -15,6 +12,14 @@ import {useMapQueryParam} from '../hooks/useMapQueryParam.ts';
 import {useOpenDataMapPage} from '../hooks/useOpenDataMapPage.ts';
 import type {MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
+
+const OpenDataMap = lazy(() =>
+    import('../components/OpenDataMap.tsx').then((module) => ({default: module.OpenDataMap})),
+);
+
+const DownloadModal = lazy(() =>
+    import('../components/DownloadModal.tsx').then((module) => ({default: module.DownloadModal})),
+);
 
 const DesktopSidebarToggleButton = ({
     isSidebarOpen,
@@ -151,6 +156,10 @@ export const OpenDataMapPage = ({
         loading,
         isSidebarOpen,
         setIsSidebarOpen,
+        dataSource,
+        lastUpdatedAt,
+        errorMessage,
+        reloadData,
         locationStatus,
         showLocationWarning,
         setShowLocationWarning,
@@ -165,11 +174,39 @@ export const OpenDataMapPage = ({
         }
     }, [setSelectedPoint, setIsSidebarOpen]);
 
-    const handleOpenDownloadModal = () => {
+    const handleOpenDownloadModal = useCallback(() => {
         setIsDownloadModalOpen(true);
-    };
+    }, []);
 
-    const handleDownloadPNG = async () => {
+    const handleCloseDownloadModal = useCallback(() => {
+        setIsDownloadModalOpen(false);
+    }, []);
+
+    const handleOpenDeveloperDocs = useCallback(() => {
+        setIsDeveloperDocsOpen(true);
+    }, []);
+
+    const handleCloseDeveloperDocs = useCallback(() => {
+        setIsDeveloperDocsOpen(false);
+    }, []);
+
+    const handleBackToHome = useCallback(() => {
+        setMapId(null);
+    }, [setMapId]);
+
+    const handleToggleSidebar = useCallback(() => {
+        setIsSidebarOpen((current) => !current);
+    }, [setIsSidebarOpen]);
+
+    const handleCloseSidebar = useCallback(() => {
+        setIsSidebarOpen(false);
+    }, [setIsSidebarOpen]);
+
+    const handleClearSelectedPoint = useCallback(() => {
+        setSelectedPoint(null);
+    }, [setSelectedPoint]);
+
+    const handleDownloadPNG = useCallback(async () => {
         if (!mapContainerRef.current || !mapDefinition) {
             toast.error('Harita yüklenemedi');
             return;
@@ -186,6 +223,7 @@ export const OpenDataMapPage = ({
             }
 
             await new Promise(resolve => setTimeout(resolve, 400));
+            const {default: html2canvas} = await import('html2canvas');
 
             const canvas = await html2canvas(leafletContainer, {
                 useCORS: true,
@@ -218,7 +256,7 @@ export const OpenDataMapPage = ({
             toast.dismiss(loadingToast);
             toast.error('Harita indirme hatası oluştu');
         }
-    };
+    }, [isDarkMode, mapDefinition]);
 
     // Return Home Page if no specific map selected
     if (!mapDefinition) {
@@ -260,7 +298,7 @@ export const OpenDataMapPage = ({
             {/* Desktop Sidebar Toggle Button */}
             <DesktopSidebarToggleButton
                 isSidebarOpen={isSidebarOpen}
-                onToggle={() => setIsSidebarOpen((current) => !current)}
+                onToggle={handleToggleSidebar}
                 isDarkMode={isDarkMode}
             />
 
@@ -268,8 +306,8 @@ export const OpenDataMapPage = ({
             <MobileFloatingHeader
                 mapTitle={mapDef.title}
                 category={mapDef.category}
-                onBackToHome={() => setMapId(null)}
-                onToggleSidebar={() => setIsSidebarOpen((current) => !current)}
+                onBackToHome={handleBackToHome}
+                onToggleSidebar={handleToggleSidebar}
                 isDarkMode={isDarkMode}
             />
 
@@ -283,8 +321,8 @@ export const OpenDataMapPage = ({
                 onMapChange={setMapId}
                 onSearchChange={setSearchTerm}
                 onSelectPoint={handleSelectPoint}
-                onBackToHome={() => setMapId(null)}
-                onCloseSidebar={() => setIsSidebarOpen(false)}
+                onBackToHome={handleBackToHome}
+                onCloseSidebar={handleCloseSidebar}
                 loading={loading}
                 isSidebarOpen={isSidebarOpen}
                 isDarkMode={isDarkMode}
@@ -292,7 +330,11 @@ export const OpenDataMapPage = ({
                 isHighContrast={isHighContrast}
                 onToggleHighContrast={onToggleHighContrast}
                 onDownload={handleOpenDownloadModal}
-                onOpenDeveloperDocs={() => setIsDeveloperDocsOpen(true)}
+                onOpenDeveloperDocs={handleOpenDeveloperDocs}
+                dataSource={dataSource}
+                lastUpdatedAt={lastUpdatedAt}
+                errorMessage={errorMessage}
+                onReloadData={reloadData}
             />
 
             {/* Mobile Sidebar Backdrop Overlay */}
@@ -303,7 +345,7 @@ export const OpenDataMapPage = ({
                         ? 'opacity-100 pointer-events-auto bg-slate-950/50 backdrop-blur-xs'
                         : 'opacity-0 pointer-events-none'
                 )}
-                onClick={() => setIsSidebarOpen(false)}
+                onClick={handleCloseSidebar}
             />
 
             {/* Main Interactive Map Canvas */}
@@ -313,13 +355,15 @@ export const OpenDataMapPage = ({
             )}>
                 <LoadingOverlay isVisible={loading} isDarkMode={isDarkMode} />
                 <div ref={mapContainerRef} className="absolute inset-0 h-full w-full">
-                    <OpenDataMap
-                        points={points}
-                        selectedPoint={selectedPoint}
-                        onMarkerClick={handleSelectPoint}
-                        onUserLocationChange={setUserLocation}
-                        isDarkMode={isDarkMode}
-                    />
+                    <Suspense fallback={<LoadingOverlay isVisible={true} isDarkMode={isDarkMode} />}>
+                        <OpenDataMap
+                            points={points}
+                            selectedPoint={selectedPoint}
+                            onMarkerClick={handleSelectPoint}
+                            onUserLocationChange={setUserLocation}
+                            isDarkMode={isDarkMode}
+                        />
+                    </Suspense>
                 </div>
 
                 {/* Selected Point Details (Floating card on desktop, bottom sheet on mobile) */}
@@ -327,7 +371,7 @@ export const OpenDataMapPage = ({
                     isDarkMode={isDarkMode}
                     point={selectedPoint}
                     userLocation={userLocation}
-                    onClose={() => setSelectedPoint(null)}
+                    onClose={handleClearSelectedPoint}
                 />
 
                 <LocationPermissionWarning
@@ -339,18 +383,22 @@ export const OpenDataMapPage = ({
             </main>
 
             {/* Modals */}
-            <DownloadModal
-                isOpen={isDownloadModalOpen}
-                onClose={() => setIsDownloadModalOpen(false)}
-                mapTitle={mapDef.title}
-                mapPoints={points}
-                isDarkMode={isDarkMode}
-                onDownloadPNG={handleDownloadPNG}
-            />
+            {isDownloadModalOpen && (
+                <Suspense fallback={null}>
+                    <DownloadModal
+                        isOpen={isDownloadModalOpen}
+                        onClose={handleCloseDownloadModal}
+                        mapTitle={mapDef.title}
+                        mapPoints={points}
+                        isDarkMode={isDarkMode}
+                        onDownloadPNG={handleDownloadPNG}
+                    />
+                </Suspense>
+            )}
 
             <DeveloperDocsModal
                 isOpen={isDeveloperDocsOpen}
-                onClose={() => setIsDeveloperDocsOpen(false)}
+                onClose={handleCloseDeveloperDocs}
                 isDarkMode={isDarkMode}
             />
         </div>

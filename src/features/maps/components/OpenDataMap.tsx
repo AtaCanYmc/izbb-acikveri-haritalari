@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {MapContainer, Marker, Popup, TileLayer, useMap, ZoomControl} from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -7,11 +7,11 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import 'leaflet.markercluster';
 import {getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
 import type {MapPoint} from '../types/mapData.ts';
+import {detectInitialMapRenderPreset, type MapRenderPreset} from '../utils/mapPerformance.ts';
 import {getTileLayerConfig} from '../utils/mapTileConfig.ts';
 import {
     clusterPointsInGrid,
     filterPointsByBounds,
-    WORKER_CLUSTER_THRESHOLD,
     type ClusterBucket,
     type GeoBounds,
 } from '../utils/viewportBounds.ts';
@@ -41,7 +41,7 @@ const ChangeView = ({center}: { center: [number, number] }) => {
     return null;
 };
 
-const MapResizer = ({selectedPoint}: { selectedPoint: MapPoint | null }) => {
+const MapResizer = memo(({selectedPoint, preset}: { selectedPoint: MapPoint | null; preset: MapRenderPreset }) => {
     const map = useMap();
 
     useEffect(() => {
@@ -56,16 +56,20 @@ const MapResizer = ({selectedPoint}: { selectedPoint: MapPoint | null }) => {
             return;
         }
 
-        map.flyTo([selectedPoint.latitude, selectedPoint.longitude], 15, {
-            animate: true,
-            duration: 1.5,
-        });
-    }, [map, selectedPoint]);
+        if (preset.animateFlyTo) {
+            map.flyTo([selectedPoint.latitude, selectedPoint.longitude], 15, {
+                animate: true,
+                duration: preset.flyToDuration,
+            });
+        } else {
+            map.setView([selectedPoint.latitude, selectedPoint.longitude], 15, {animate: false});
+        }
+    }, [map, selectedPoint, preset]);
 
     return null;
-};
+});
 
-const LocationButton = ({userLocation}: { userLocation: [number, number] | null }) => {
+const LocationButton = memo(({userLocation, preset}: { userLocation: [number, number] | null; preset: MapRenderPreset }) => {
     const map = useMap();
 
     const handleClick = () => {
@@ -74,7 +78,11 @@ const LocationButton = ({userLocation}: { userLocation: [number, number] | null 
             return;
         }
 
-        map.flyTo(userLocation, 15, {duration: 1.5});
+        if (preset.animateFlyTo) {
+            map.flyTo(userLocation, 15, {duration: preset.flyToDuration});
+        } else {
+            map.setView(userLocation, 15, {animate: false});
+        }
     };
 
     return (
@@ -102,10 +110,10 @@ const LocationButton = ({userLocation}: { userLocation: [number, number] | null 
             </div>
         </div>
     );
-};
+});
 
 
-const UserLocationMarker = ({userLocation}: { userLocation: [number, number] | null }) => {
+const UserLocationMarker = memo(({userLocation}: { userLocation: [number, number] | null }) => {
     if (!userLocation) {
         return null;
     }
@@ -115,7 +123,7 @@ const UserLocationMarker = ({userLocation}: { userLocation: [number, number] | n
             <Popup>Buradasınız</Popup>
         </Marker>
     );
-};
+});
 
 const useUserLocation = () => {
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
@@ -208,29 +216,42 @@ const readMapViewport = (map: L.Map): { bounds: GeoBounds; zoom: number } => {
     };
 };
 
-const ClusteredMarkers = ({
+const ClusteredMarkers = memo(({
     points,
     selectedPoint,
     onMarkerClick,
+    preset,
 }: {
     points: MapPoint[];
     selectedPoint: MapPoint | null;
     onMarkerClick: (point: MapPoint) => void;
+    preset: MapRenderPreset;
 }) => {
     const map = useMap();
-    const useWorkerMode = points.length > WORKER_CLUSTER_THRESHOLD;
+    const useWorkerMode = points.length > preset.workerClusterThreshold;
 
     const [viewport, setViewport] = useState<{ bounds: GeoBounds; zoom: number }>(() => readMapViewport(map));
     const [workerClusters, setWorkerClusters] = useState<ClusterBucket[]>([]);
     const workerRef = useRef<Worker | null>(null);
     const workerRequestIdRef = useRef(0);
+    const onMarkerClickRef = useRef(onMarkerClick);
+    const selectedPointIdRef = useRef<string | null>(selectedPoint?.id ?? null);
+
+    useEffect(() => {
+        onMarkerClickRef.current = onMarkerClick;
+    }, [onMarkerClick]);
+
+    useEffect(() => {
+        selectedPointIdRef.current = selectedPoint?.id ?? null;
+    }, [selectedPoint]);
 
     const [clusterGroup] = useState<L.FeatureGroup>(() => {
         const leaflet = L as LeafletWithCluster;
         if (leaflet.markerClusterGroup) {
             return leaflet.markerClusterGroup({
-                maxClusterRadius: 80,
-                disableClusteringAtZoom: 15,
+                maxClusterRadius: preset.maxClusterRadius,
+                disableClusteringAtZoom: preset.disableClusteringAtZoom,
+                chunkedLoading: preset.chunkedLoading,
             });
         }
         return L.featureGroup();
@@ -259,7 +280,7 @@ const ClusteredMarkers = ({
         };
     }, [map, clusterGroup, workerLayer, useWorkerMode]);
 
-    // Manage WebWorker lifecycle for heavy datasets (> 2,000 points)
+    // Manage WebWorker lifecycle for heavy datasets
     useEffect(() => {
         if (!useWorkerMode) {
             return;
@@ -314,17 +335,13 @@ const ClusteredMarkers = ({
         return clusterPointsInGrid(visible, viewport.zoom);
     }, [useWorkerMode, hasWorkerSupport, workerClusters, points, viewport]);
 
-    // Viewport-bounded points for standard mode (<= 2,000 points)
+    // Viewport-bounded points for standard mode (avoids rebuilding on marker select)
     const visiblePoints = useMemo(() => {
         if (useWorkerMode) {
             return [];
         }
-        const bounded = filterPointsByBounds(points, viewport.bounds);
-        if (selectedPoint && !bounded.some((p) => p.id === selectedPoint.id)) {
-            return [...bounded, selectedPoint];
-        }
-        return bounded;
-    }, [useWorkerMode, points, viewport.bounds, selectedPoint]);
+        return filterPointsByBounds(points, viewport.bounds);
+    }, [useWorkerMode, points, viewport.bounds]);
 
     // Render standard Leaflet MarkerCluster markers (viewport-bounded)
     useEffect(() => {
@@ -334,9 +351,10 @@ const ClusteredMarkers = ({
 
         clusterGroup.clearLayers();
         const markersMap = new Map<string, { marker: L.Marker; type: string }>();
+        const activeSelectedId = selectedPointIdRef.current;
 
         visiblePoints.forEach((point) => {
-            const isSelected = selectedPoint?.id === point.id;
+            const isSelected = activeSelectedId === point.id;
             const icon = getMapIcon(point.type, isSelected);
             const marker = L.marker([point.latitude, point.longitude], {icon});
 
@@ -344,7 +362,7 @@ const ClusteredMarkers = ({
 
             marker.on('click', () => {
                 marker.openPopup();
-                onMarkerClick(point);
+                onMarkerClickRef.current(point);
             });
 
             markersMap.set(point.id, {marker, type: point.type});
@@ -352,10 +370,10 @@ const ClusteredMarkers = ({
         });
 
         markersByIdRef.current = markersMap;
-        previousSelectedIdRef.current = selectedPoint?.id ?? null;
-    }, [useWorkerMode, visiblePoints, clusterGroup, onMarkerClick, selectedPoint]);
+        previousSelectedIdRef.current = activeSelectedId;
+    }, [useWorkerMode, visiblePoints, clusterGroup]);
 
-    // Render WebWorker-computed clusters for > 2,000 coordinates
+    // Render WebWorker-computed clusters for heavy datasets
     useEffect(() => {
         if (!useWorkerMode) {
             return;
@@ -363,6 +381,7 @@ const ClusteredMarkers = ({
 
         workerLayer.clearLayers();
         const markersMap = new Map<string, { marker: L.Marker; type: string }>();
+        const activeSelectedId = selectedPointIdRef.current;
 
         activeWorkerClusters.forEach((bucket) => {
             if (bucket.count > 1) {
@@ -370,32 +389,37 @@ const ClusteredMarkers = ({
                     icon: createWorkerClusterIcon(bucket.count),
                 });
                 clusterMarker.on('click', () => {
-                    map.flyTo([bucket.latitude, bucket.longitude], Math.min(16, map.getZoom() + 2), {
-                        animate: true,
-                        duration: 0.6,
-                    });
+                    const targetZoom = Math.min(16, map.getZoom() + 2);
+                    if (preset.animateFlyTo) {
+                        map.flyTo([bucket.latitude, bucket.longitude], targetZoom, {
+                            animate: true,
+                            duration: 0.6,
+                        });
+                    } else {
+                        map.setView([bucket.latitude, bucket.longitude], targetZoom, {animate: false});
+                    }
                 });
                 workerLayer.addLayer(clusterMarker);
                 return;
             }
 
             const point = bucket.samplePoint;
-            const isSelected = selectedPoint?.id === point.id;
+            const isSelected = activeSelectedId === point.id;
             const marker = L.marker([point.latitude, point.longitude], {
                 icon: getMapIcon(point.type, isSelected),
             });
             marker.bindPopup(L.popup().setContent(buildPopupHtml(point)));
             marker.on('click', () => {
                 marker.openPopup();
-                onMarkerClick(point);
+                onMarkerClickRef.current(point);
             });
             markersMap.set(point.id, {marker, type: point.type});
             workerLayer.addLayer(marker);
         });
 
         markersByIdRef.current = markersMap;
-        previousSelectedIdRef.current = selectedPoint?.id ?? null;
-    }, [useWorkerMode, activeWorkerClusters, workerLayer, map, onMarkerClick, selectedPoint]);
+        previousSelectedIdRef.current = activeSelectedId;
+    }, [useWorkerMode, activeWorkerClusters, workerLayer, map, preset]);
 
     useEffect(() => {
         const markersMap = markersByIdRef.current;
@@ -420,10 +444,11 @@ const ClusteredMarkers = ({
     }, [selectedPoint]);
 
     return null;
-};
+});
 
-export const OpenDataMap = ({points, selectedPoint, onMarkerClick, onUserLocationChange, isDarkMode = false}: OpenDataMapProps) => {
+export const OpenDataMap = memo(({points, selectedPoint, onMarkerClick, onUserLocationChange, isDarkMode = false}: OpenDataMapProps) => {
     const userLocation = useUserLocation();
+    const [renderPreset] = useState<MapRenderPreset>(() => detectInitialMapRenderPreset());
 
     useEffect(() => {
         if (userLocation && onUserLocationChange) {
@@ -432,24 +457,35 @@ export const OpenDataMap = ({points, selectedPoint, onMarkerClick, onUserLocatio
     }, [userLocation, onUserLocationChange]);
 
     const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY;
-    const tileConfig = getTileLayerConfig(cartoApiKey, isDarkMode);
+    const tileConfig = useMemo(() => getTileLayerConfig(cartoApiKey, isDarkMode), [cartoApiKey, isDarkMode]);
 
     return (
         <div className="h-full w-full relative z-0 min-h-[100vh]">
-            <MapContainer center={IZMIR_CENTER} zoom={11} style={{height: '100%', width: '100%'}} zoomControl={false}>
+            <MapContainer
+                center={IZMIR_CENTER}
+                zoom={11}
+                style={{height: '100%', width: '100%'}}
+                zoomControl={false}
+                preferCanvas={renderPreset.isMobilePreset}
+            >
                 <TileLayer
                     url={tileConfig.url}
                     attribution={tileConfig.attribution}
                     maxZoom={tileConfig.maxZoom}
                 />
-                <MapResizer selectedPoint={selectedPoint}/>
+                <MapResizer selectedPoint={selectedPoint} preset={renderPreset}/>
                 {userLocation && <ChangeView center={userLocation}/>}
                 <ZoomControl position="bottomright"/>
-                <LocationButton userLocation={userLocation}/>
-                <ClusteredMarkers points={points} selectedPoint={selectedPoint} onMarkerClick={onMarkerClick}/>
+                <LocationButton userLocation={userLocation} preset={renderPreset}/>
+                <ClusteredMarkers
+                    points={points}
+                    selectedPoint={selectedPoint}
+                    onMarkerClick={onMarkerClick}
+                    preset={renderPreset}
+                />
                 <UserLocationMarker userLocation={userLocation}/>
             </MapContainer>
         </div>
     );
-};
+});
 

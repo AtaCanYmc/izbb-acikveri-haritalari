@@ -51,23 +51,23 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### `izmir-open-data-js` v2.4.0 Migration & GeoJSON Data Layer (P0)
 
-- [ ] Upgrade and pin `izmir-open-data-js` from `^1.0.0` to `^2.4.0` in `package.json` and `package-lock.json`, migrating off deep `dist/` type imports onto public SDK exports and service namespaces.
-- [ ] Refactor `mapDataLoaders.ts` and `mapPointBuilders.ts` into a dedicated **Map Data Adapter** layer (`izmir-open-data-js` → Map Data Adapter → Map Features → React Leaflet UI) so React components never depend on raw municipal API shapes.
-- [ ] Adopt the SDK's `toGeoJSON()` and `extractCoordinates()` utilities to standardize municipal coordinate formats (`ENLEM`/`BOYLAM`, `LokasyonX`/`LokasyonY`, `lat`/`lng`) and simplify per-dataset mappers.
-- [ ] Add automated unit tests guarding GeoJSON `[longitude, latitude]` vs. Leaflet `[latitude, longitude]` coordinate ordering across all adapters.
-- [ ] Verify browser-bundle compatibility for SDK JSONP/CORS fallbacks (CKAN endpoints) and validate all JSONP payloads before rendering.
+- [x] Upgrade and pin `izmir-open-data-js` from `^1.0.0` to `^2.4.0` in `package.json` and `package-lock.json`, migrating off deep `dist/` type imports onto public SDK exports and service namespaces.
+- [x] Refactor `mapDataLoaders.ts` and `mapPointBuilders.ts` into a dedicated **Map Data Adapter** layer (`izmir-open-data-js` → Map Data Adapter → Map Features → React Leaflet UI) so React components never depend on raw municipal API shapes.
+- [x] Adopt the SDK's `toGeoJSON()` and `extractCoordinates()` utilities to standardize municipal coordinate formats (`ENLEM`/`BOYLAM`, `LokasyonX`/`LokasyonY`, `lat`/`lng`) and simplify per-dataset mappers.
+- [x] Add automated unit tests guarding GeoJSON `[longitude, latitude]` vs. Leaflet `[latitude, longitude]` coordinate ordering across all adapters.
+- [x] Verify browser-bundle compatibility for SDK JSONP/CORS fallbacks (CKAN endpoints) and validate all JSONP payloads before rendering.
 
 ### Data Reliability & Validation (P0)
 
-- [ ] Validate `izmir-open-data-js` API responses at runtime with schema validation (e.g., Zod) and manage API outages, timeouts, retries, and empty responses cleanly.
-- [ ] Detect and filter missing/invalid coordinates, malformed addresses, and duplicate location entries across all 36 datasets.
-- [ ] Resolve PWA Service Worker cache vs. live data conflicts by displaying per-map last-updated timestamps, cache TTL validity, and explicit live vs. stale/cached source indicators.
-- [ ] Surface per-dataset open data license (CC BY 4.0) attribution and document API usage terms.
+- [x] Validate `izmir-open-data-js` API responses at runtime with schema validation (Zod) and manage API outages, timeouts, retries, and empty responses cleanly.
+- [x] Detect and filter missing/invalid coordinates, malformed addresses, and duplicate location entries across all 36 datasets.
+- [x] Resolve PWA Service Worker cache vs. live data conflicts by displaying per-map last-updated timestamps, cache TTL validity, and explicit live vs. stale/cached source indicators.
+- [x] Surface per-dataset open data license (CC BY 4.0) attribution and document API usage terms.
 
 ### Map Performance & Mobile Optimization (P0)
 
-- [ ] Reduce unnecessary React re-renders during map pan, zoom, and filter state changes.
-- [ ] Load heavy map layers on demand and introduce a lightweight map rendering preset for mobile devices.
+- [x] Reduce unnecessary React re-renders during map pan, zoom, and filter state changes.
+- [x] Load heavy map layers on demand and introduce a lightweight map rendering preset for mobile devices.
 
 ### Advanced Search, Filtering & Shareable State (P1)
 
