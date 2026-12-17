@@ -1,4 +1,4 @@
-.PHONY: help install dev build preview lint lint-fix format type-check test test-watch coverage clean check
+.PHONY: help install ci-install dev build preview lint lint-fix format type-check test test-watch coverage e2e e2e-install audit audit-fix clean check verify
 
 # Default target
 .DEFAULT_GOAL := help
@@ -7,10 +7,13 @@ help: ## Mevcut komutlari listeler
 	@echo "Kullanim: make [hedef]"
 	@echo ""
 	@echo "Komutlar:"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-install: ## Bagimliliklari yukler
+install: ## Bagimliliklari yukler (npm install)
 	npm install
+
+ci-install: ## Kilit dosyasindan temiz kurulum yapar (npm ci)
+	npm ci
 
 dev: ## Yerel gelistirme sunucusunu baslatir (http://localhost:5173)
 	npm run dev
@@ -33,16 +36,30 @@ format: ## Prettier ile kod formatlar
 type-check: ## TypeScript tip kontrollerini calistirir
 	npm run type-check
 
-test: ## Birim testleri tek seferlik calistirir
+test: ## Birim, entegrasyon ve bilesen testlerini tek seferlik calistirir
 	npm test -- --run
 
-test-watch: ## Birim testleri izleme (watch) modunda calistirir
+test-watch: ## Testleri izleme (watch) modunda calistirir
 	npm test
 
-coverage: ## Test kapsama (coverage) raporu olusturur
-	npm run test:coverage
+coverage: ## V8 test kapsama (coverage) raporu olusturur
+	npm run test:coverage -- --run
 
-clean: ## Derleme ciktilarini temizler
-	rm -rf dist
+e2e-install: ## Playwright Chromium tarayicisini yukler
+	npx playwright install chromium
 
-check: lint type-check test ## Tum dogrulamalari calistirir (lint, type-check, test)
+e2e: ## Playwright E2E testlerini calistirir (once build gerekir)
+	npm run test:e2e
+
+audit: ## npm guvenlik acigi denetimi calistirir
+	npm audit --audit-level=moderate
+
+audit-fix: ## Guvenli bagimlilik aciklarini otomatik duzeltir
+	npm audit fix
+
+clean: ## Derleme, coverage ve test ciktilarini temizler
+	rm -rf dist coverage playwright-report test-results .lighthouseci
+
+check: lint type-check coverage audit ## Tum kod kalitesi ve guvenlik kontrollerini calistirir
+
+verify: check build e2e ## Tam yerel CI dogrulamasi (check + build + e2e)
