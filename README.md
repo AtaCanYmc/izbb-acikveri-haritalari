@@ -48,19 +48,11 @@ Canlı uygulama: [izmirharitalari.atacanymc.com.tr](https://izmirharitalari.atac
 
 Uygulama, belediye açık veri servislerinden çekilen ham veriyi normalize ederek Leaflet işaretçi katmanlarına dönüştürür.
 
-```mermaid
-flowchart TD
-    API["İzmir Açık Veri Portalı REST / CKAN API"] --> Client["izmir-open-data-js v2.4.0 SDK"]
-    Client --> Validation["Zod Şema Doğrulama & Timeout/Retry"]
-    Validation --> Adapter["Map Data Adapter (toGeoJSON / extractCoordinates)"]
-    Adapter --> Registry["Map Registry (36 Veri Kümesi)"]
-    Registry --> Cache["Çevrimdışı Önbellek & Güncellik Durumu"]
-    Cache --> State["React Application State"]
-    State --> View["Lazy OpenDataMap (React Leaflet + Mobil Preset)"]
-    State --> Cluster["Leaflet MarkerCluster / WebWorker Engine"]
-    State --> Export["Veri Dışa Aktarımı (PNG, GeoJSON, CSV, JSON, HTML)"]
-    Tiles["OpenStreetMap / CARTO Basemaps (Voyager & Dark)"] --> View
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/system-architecture-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/system-architecture.svg" />
+  <img src="docs/images/system-architecture.svg" alt="İzmir Açık Veri Haritaları Üç Katmanlı Sistem Mimarisi" width="100%" />
+</picture>
 
 ### Dizin Yapısı
 

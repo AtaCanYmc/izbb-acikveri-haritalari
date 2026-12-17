@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1040 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="system-architecture-title system-architecture-desc" id="system-architecture-root">
+        <title id="system-architecture-title">İzmir Açık Veri Haritaları Sistem Mimarisi</title>
+        <desc id="system-architecture-desc">İzmir Büyükşehir Belediyesi açık veri kaynaklarının Veri Katmanı, İş Katmanı ve Sunum Katmanı üzerinden etkileşimli harita ve analiz araçlarına akışını gösterir.</desc>
+        <defs>
+      <style>#system-architecture-root { --color-paper:       #f8fafc;
+      --color-paper-2:     #f1f5f9;
+      --color-ink:         #0f172a;
+      --color-muted:       #475569;
+      --color-soft:        #475569;
+      --color-accent:      #0369a1;
+      --color-accent-tint: rgba(2, 132, 199, 0.08);
+      --color-link:        #0369a1;
+      --font-sans:         'Geist', system-ui, -apple-system, sans-serif;
+      --font-serif:        'Instrument Serif', Georgia, serif;
+      --font-mono:         'Geist Mono', ui-monospace, SFMono-Regular, monospace; }
+      #system-architecture-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #system-architecture-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#system-architecture-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="system-architecture-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+          </marker>
+          <marker id="system-architecture-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0369a1"/>
+          </marker>
+          <marker id="system-architecture-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0369a1"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="1040" height="440" fill="#f8fafc"/>
+
+        <!-- Layer Zones (z-order: zones before arrows and nodes) -->
+        <rect x="24" y="28" width="304" height="336" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="40" y="32" width="108" height="14" rx="2" fill="#f8fafc"/>
+        <text x="94" y="42" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">VERİ KATMANI</text>
+
+        <rect x="368" y="28" width="284" height="336" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="384" y="32" width="100" height="14" rx="2" fill="#f8fafc"/>
+        <text x="434" y="42" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">İŞ KATMANI</text>
+
+        <rect x="692" y="28" width="324" height="336" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="708" y="32" width="120" height="14" rx="2" fill="#f8fafc"/>
+        <text x="768" y="42" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">SUNUM KATMANI</text>
+
+        <!-- Connectors (drawn before nodes) -->
+        <!-- 1: API -> SDK Adapter -->
+        <line x1="176" y1="140" x2="176" y2="176" stroke="#0369a1" stroke-width="1.4" marker-end="url(#system-architecture-arrow-link)"/>
+        <rect x="184" y="150" width="88" height="16" rx="2" fill="#f1f5f9"/>
+        <text x="188" y="161" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">HTTPS / JSONP</text>
+
+        <!-- 2: SDK Adapter -> Cache (dashed) -->
+        <line x1="176" y1="244" x2="176" y2="280" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#system-architecture-arrow)"/>
+        <rect x="184" y="254" width="68" height="16" rx="2" fill="#f1f5f9"/>
+        <text x="188" y="265" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">TTL CACHE</text>
+
+        <!-- 3: SDK Adapter -> 42 Datasets & State (accent headline flow) -->
+        <path d="M 308,200 H 340 Q 348,200 348,192 V 148 Q 348,140 356,140 H 388" fill="none" stroke="#0369a1" stroke-width="1.6" marker-end="url(#system-architecture-arrow-accent)"/>
+
+        <!-- 4: Cache -> Geospatial & Route (dashed offline fallback) -->
+        <path d="M 308,314 H 340 Q 348,314 348,306 V 268 Q 348,260 356,260 H 388" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#system-architecture-arrow)"/>
+
+        <!-- 5: 42 Datasets & State -> Geospatial & Route -->
+        <line x1="510" y1="176" x2="510" y2="224" stroke="#475569" stroke-width="1.2" marker-end="url(#system-architecture-arrow)"/>
+        <rect x="518" y="192" width="90" height="16" rx="2" fill="#f1f5f9"/>
+        <text x="522" y="203" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">FİLTRELİ VERİ</text>
+
+        <!-- 6: 42 Datasets & State -> Interactive Map Engine (accent headline flow) -->
+        <path d="M 632,140 H 664 Q 672,140 672,132 V 114 Q 672,106 680,106 H 712" fill="none" stroke="#0369a1" stroke-width="1.6" marker-end="url(#system-architecture-arrow-accent)"/>
+
+        <!-- 7: Geospatial & Route -> Platform Hub & Export -->
+        <path d="M 632,260 H 664 Q 672,260 672,268 V 306 Q 672,314 680,314 H 712" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#system-architecture-arrow)"/>
+
+        <!-- 8: Tiles -> Interactive Map Engine -->
+        <line x1="854" y1="176" x2="854" y2="140" stroke="#0369a1" stroke-width="1.4" marker-end="url(#system-architecture-arrow-link)"/>
+        <rect x="862" y="150" width="88" height="16" rx="2" fill="#f1f5f9"/>
+        <text x="866" y="161" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">KARO / VEKTÖR</text>
+
+        <!-- Nodes -->
+        <!-- Node 1: External API -->
+        <rect x="44" y="72" width="264" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="44" y="72" width="264" height="68" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <rect x="56" y="82" width="60" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="86" y="92" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">EXTERNAL</text>
+        <text x="56" y="114" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">İzmir Açık Veri API</text>
+        <text x="56" y="129" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">REST · CKAN · ESHOT · BİSİM</text>
+
+        <!-- Node 2: Focal — SDK v2.4 & Map Adapter -->
+        <rect x="44" y="176" width="264" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="44" y="176" width="264" height="68" rx="6" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6"/>
+        <rect x="56" y="186" width="88" height="14" rx="2" fill="#f8fafc"/>
+        <text x="100" y="196" fill="#0369a1" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">SDK &amp; ADAPTER</text>
+        <text x="56" y="218" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">izmir-open-data-js v2.4</text>
+        <text x="56" y="233" fill="#0369a1" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Zod · toGeoJSON · Retry/Timeout</text>
+
+        <!-- Node 3: Offline Cache & Emergency Pack -->
+        <rect x="44" y="280" width="264" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="44" y="280" width="264" height="68" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <rect x="56" y="290" width="76" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="94" y="300" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">PWA CACHE</text>
+        <text x="56" y="322" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">Çevrimdışı Önbellek</text>
+        <text x="56" y="337" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">NetworkFirst · TTL · Afet Paketi</text>
+
+        <!-- Node 4: 42 Datasets & State -->
+        <rect x="388" y="104" width="244" height="72" rx="6" fill="#f8fafc"/>
+        <rect x="388" y="104" width="244" height="72" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1.2"/>
+        <rect x="400" y="114" width="84" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="442" y="124" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">STATE &amp; URL</text>
+        <text x="400" y="148" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">42 Veri Kümesi &amp; Filtreler</text>
+        <text x="400" y="163" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">mapRegistry · URL Query Sync</text>
+
+        <!-- Node 5: Geospatial & Platform Domain -->
+        <rect x="388" y="224" width="244" height="72" rx="6" fill="#f8fafc"/>
+        <rect x="388" y="224" width="244" height="72" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1.2"/>
+        <rect x="400" y="234" width="96" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="448" y="244" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">DOMAIN LOGIC</text>
+        <text x="400" y="268" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">Coğrafi Analiz &amp; Rota</text>
+        <text x="400" y="283" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Haversine · İlçe · Çoklu Rota</text>
+
+        <!-- Node 6: Focal — Interactive Map Engine -->
+        <rect x="712" y="72" width="284" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="712" y="72" width="284" height="68" rx="6" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6"/>
+        <rect x="724" y="82" width="84" height="14" rx="2" fill="#f8fafc"/>
+        <text x="766" y="92" fill="#0369a1" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">MAP ENGINE</text>
+        <text x="724" y="114" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">Etkileşimli Harita Motoru</text>
+        <text x="724" y="129" fill="#0369a1" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Lazy Leaflet + Worker · MapLibre GL</text>
+
+        <!-- Node 7: External Tile Services -->
+        <rect x="712" y="176" width="284" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="712" y="176" width="284" height="68" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <rect x="724" y="186" width="76" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="762" y="196" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">BASEMAPS</text>
+        <text x="724" y="218" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">Harita Karo Servisleri</text>
+        <text x="724" y="233" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">OSM · CARTO · OpenFreeMap Vektör</text>
+
+        <!-- Node 8: Platform Hub & Export -->
+        <rect x="712" y="280" width="284" height="68" rx="6" fill="#f8fafc"/>
+        <rect x="712" y="280" width="284" height="68" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1.2"/>
+        <rect x="724" y="290" width="96" height="14" rx="2" fill="#f1f5f9"/>
+        <text x="772" y="300" fill="#475569" font-size="7.5" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">HUB &amp; EXPORT</text>
+        <text x="724" y="322" fill="#0f172a" font-size="12" font-family="'Geist', system-ui, sans-serif" font-weight="600">Platform Merkezi &amp; Çıktı</text>
+        <text x="724" y="337" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Analiz · ESHOT/BİSİM · PNG/GeoJSON</text>
+
+        <!-- Bottom Legend Strip -->
+        <line x1="24" y1="384" x2="1016" y2="384" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="24" y="400" width="14" height="14" rx="3" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+        <text x="46" y="411" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Odak Bileşen</text>
+
+        <rect x="164" y="400" width="14" height="14" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.2"/>
+        <text x="186" y="411" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Uygulama Modülü</text>
+
+        <rect x="328" y="400" width="14" height="14" rx="3" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,2"/>
+        <text x="350" y="411" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Harici / Önbellek</text>
+
+        <line x1="504" y1="407" x2="532" y2="407" stroke="#0369a1" stroke-width="1.6" marker-end="url(#system-architecture-arrow-accent)"/>
+        <text x="542" y="411" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Ana Veri Akışı</text>
+
+        <line x1="680" y1="407" x2="708" y2="407" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#system-architecture-arrow)"/>
+        <text x="718" y="411" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Önbellek / Yedek Akış</text>
+      </svg>
