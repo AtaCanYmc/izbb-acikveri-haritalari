@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.4.0](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izbb-acikveri-haritalari-v1.3.0...izbb-acikveri-haritalari-v1.4.0) (2026-12-17)
+
+
+### Features
+
+* **dialogs:** dataset explorer and shared Dialog for every modal (redesign phase E) ([60d1a9b](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/60d1a9b60a69beb04d2f77606be088bc621a78de))
+* **dialogs:** dataset explorer and shared Dialog for every modal (redesign phase E) ([62e690b](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/62e690b1be021c077c106b8b5db49006a70ea692))
+* **map:** heatmap, radius, measurement and location overlays in the vector view ([0792eb6](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/0792eb63ce80b13293dff5ccdde3d1a0b55b4219))
+* **map:** heatmap, radius, measurement and location overlays in the vector view ([01e6c44](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/01e6c445570480af1aa0a895bc0cbacf5647557b))
+* **maps:** category markers, grouped map controls and map-level states ([fb2a4e2](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/fb2a4e2f610c4c855359b909e5f695be6683dc71))
+* **maps:** feature detail card and mobile bottom sheet (redesign phase C) ([83699a6](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/83699a60dad2ade5fa20cf0e4a739eeaf6fcd0fa))
+* **maps:** feature detail card and mobile bottom sheet (redesign phase C) ([a3d3ddf](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/a3d3ddfc4b1db9e5a37bff1cc3d6e0a7ec95f3d5))
+* **map:** URL camera, vector view parity, themed toasts, legend (redesign phase F) ([43fa422](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/43fa4221cc0d633a45bdeb78042b638302b6c92e))
+* **map:** URL camera, vector view parity, themed toasts, legend (redesign phase F) ([4458e49](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/4458e49b09c558b1819fc4230c92c5c417404588))
+* **panel:** district comparison and route planner as side-panel views ([7d87d0b](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/7d87d0b9be2141edc530a2b95d4e24d8b4fddc5e))
+* **panel:** district comparison and route planner as side-panel views ([2de5d0c](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/2de5d0cec4f8683793a8c8b46afd9e9a2f39e4e2))
+* **shell:** nav rail, Ctrl/Cmd+K map switcher, recently viewed maps (redesign phase D) ([ab8e610](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/ab8e6108b491e57ad95c2202c515e85abd265e05))
+* **shell:** nav rail, Ctrl/Cmd+K map switcher, recently viewed maps (redesign phase D) ([4d52a2d](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/4d52a2dc26f2fba8d858d289aaf56fc8ebdf092c))
+* **ui:** add Körfez design tokens, UI primitives and self-hosted Inter ([b9af6b1](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/b9af6b19843ad00e468e4ae4d52b5b70f0dc1743))
+* **ui:** design system foundation and map workspace fixes (redesign phases A–B) ([b3f95fd](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/b3f95fd3394ec676b54c2c29f4c593228622ec59))
+
+
+### Documentation
+
+* design system reference and redesign roadmap ([1fd6723](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/1fd6723bae0c68525f9fdeb166e4da0761579c67))
+* document the design system and redesign phases A-B ([16f9a21](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/16f9a21ef22ba12b5c80328b2ea468ec42018260))
+* premium README, architecture and dataset docs, fresh screenshots ([1287a90](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/1287a9064ca5f632eb0a8d34b2491abd9fc87191))
+* rewrite README, add architecture and dataset docs, refresh screenshots ([7287b1f](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/7287b1f559bc738ac28d2cbac534cdbc853120fc))
+
+
+### Code Refactoring
+
+* **panel:** split the sidebar into files and add a map layers popover ([fda8b5d](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/fda8b5df4ff1b074e573c1853db98dfb46b7e189))
+* **panel:** split the sidebar into files and add a map layers popover ([fd4ac5f](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/fd4ac5f6efc59762f99df7d6de5e4b59fdb30e10))
+
 ## [1.3.0](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izbb-acikveri-haritalari-v1.2.0...izbb-acikveri-haritalari-v1.3.0) (2026-12-17)
 
 
