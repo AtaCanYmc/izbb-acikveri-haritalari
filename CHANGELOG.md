@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.3.0](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izbb-acikveri-haritalari-v1.2.0...izbb-acikveri-haritalari-v1.3.0) (2026-12-17)
+
+
+### Features
+
+* **maps:** implement P1 multi-criteria filtering, geospatial analysis, CKAN discovery, coverage & E2E ([25dd7c1](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/25dd7c10de4fdd891c49ccd285dd69d7c381bd6c))
+* **maps:** implement v1.2.0 P0 SDK v2.4.0 adapter, Zod validation, freshness UI, and render optimizations ([1360bc2](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/1360bc2a094f49dc9847108c9e9d0b53b8fc638e))
+* **maps:** implement v2.1.0 P0 Data Health Panel and unified MapEngine contract ([54634e6](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/54634e6aead951abc9119a08d11ccc82620b93b4))
+* **platform:** implement P2 offline packs, PWA status, district comparison, multi-stop routing, realtime transit, MapLibre vector view & security hardening ([ac068e3](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/ac068e34210488758bbb392192551a3036192934))
+
+
+### Bug Fixes
+
+* **deps:** override css-what &gt;=8.1.0 and glob &gt;=15.0.5 and upgrade Makefile ([058f91d](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/058f91dbbc07da793204638961767c703c1222b7))
+
+
+### Documentation
+
+* **diagrams:** replace Mermaid architecture diagram with theme-aware Light/Dark SVGs ([fe2b8e1](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/fe2b8e170d0abcf245ca207adc8e568313207ccc))
+* update roadmap with v1.2.0 milestones and izmir-open-data-js v2.4.0 migration details ([399fd41](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/399fd4108baa7876429a21053131b5afadfa7cb4))
+* update roadmap with v2.1.0-v3.0.0 Urban Intelligence milestones and sync README ([344b455](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/344b455bc6a667d3ae0105c8e5f7fa148dac29c0))
+
+
+### Code Refactoring
+
+* **config:** centralize map and category counts from mapRegistry across UI, SEO, and Vite build ([8961494](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/commit/8961494a0688954d74099680d9751568890a4b60))
+
 ## [1.2.0](https://github.com/AtaCanYmc/izbb-acikveri-haritalari/compare/izbb-acikveri-haritalari-v1.1.0...izbb-acikveri-haritalari-v1.2.0) (2026-12-17)
 
 
