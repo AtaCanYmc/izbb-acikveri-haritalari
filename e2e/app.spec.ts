@@ -125,3 +125,34 @@ test.describe('Mobile map-first layout', () => {
         await expect(sheet).toHaveAttribute('data-snap', 'full');
     });
 });
+
+test.describe('App shell', () => {
+    test('switches maps with Ctrl+K and lists the map under recently viewed', async ({page}) => {
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockPharmacies),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const rail = page.getByRole('navigation', {name: 'Uygulama gezinmesi'});
+        await expect(rail).toBeVisible();
+        await expect(rail.getByRole('button', {name: 'Yan paneli daralt'})).toHaveAttribute('aria-expanded', 'true');
+
+        await page.keyboard.press('ControlOrMeta+k');
+        const switcher = page.getByRole('dialog', {name: 'Harita değiştir'});
+        await expect(switcher).toBeVisible();
+        const input = switcher.getByRole('combobox', {name: 'Harita ara'});
+        await expect(input).toBeFocused();
+        await expect(switcher.getByRole('group', {name: 'Son görüntülenenler'})).toContainText('Nöbetçi Eczaneler');
+
+        await input.fill('wizmir');
+        await input.press('Enter');
+        await expect(switcher).toBeHidden();
+        await expect(page).toHaveURL(/map=wizmirnet/);
+
+        await rail.getByRole('button', {name: 'Tüm haritalar'}).click();
+        const recent = page.getByRole('navigation', {name: 'Son görüntülenen haritalar'});
+        await expect(recent.getByRole('button').first()).toHaveText(/WiZmirNET/i);
+    });
+});

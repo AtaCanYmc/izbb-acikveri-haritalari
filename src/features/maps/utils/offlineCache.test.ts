@@ -10,6 +10,8 @@ import {
     readCachedMapPoints,
     readEmergencyOfflinePack,
     recordMapView,
+    recordRecentMap,
+    getRecentMapIds,
     saveEmergencyOfflinePack,
     setConfiguredCacheTtlMs,
     writeCachedMapPoints,
@@ -120,5 +122,21 @@ describe('offlineCache', () => {
 
         clearEmergencyOfflinePack();
         expect(readEmergencyOfflinePack()).toBeNull();
+    });
+    it('keeps recently viewed maps in most-recent-first order without duplicates', () => {
+        recordRecentMap('otoparklar');
+        recordRecentMap('wizmirnet');
+        recordRecentMap('otoparklar');
+        expect(getRecentMapIds()).toEqual(['otoparklar', 'wizmirnet']);
+        for (let i = 0; i < 12; i++) {
+            recordRecentMap(`map-${i}`);
+        }
+        expect(getRecentMapIds()).toHaveLength(8);
+        expect(getRecentMapIds(2)).toEqual(['map-11', 'map-10']);
+    });
+
+    it('ignores a corrupted recent list', () => {
+        globalThis.localStorage.setItem('izbb-map-recent', '{bad');
+        expect(getRecentMapIds()).toEqual([]);
     });
 });

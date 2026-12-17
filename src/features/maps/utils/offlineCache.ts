@@ -2,6 +2,8 @@ import type {MapPoint} from '../types/mapData.ts';
 
 const CACHE_PREFIX = 'izbb-map-cache:';
 const FREQ_KEY = 'izbb-map-freq';
+const RECENT_KEY = 'izbb-map-recent';
+const MAX_RECENT_MAPS = 8;
 const TTL_PREF_KEY = 'izbb-cache-ttl-ms';
 const EMERGENCY_PACK_KEY = 'izbb-emergency-offline-pack';
 const MAX_CACHED_DATASETS = 8;
@@ -100,6 +102,39 @@ export const recordMapView = (mapId: string): void => {
     } catch {
         // quota exceeded
     }
+};
+
+const readRecentList = (storage: Storage): string[] => {
+    try {
+        const raw = storage.getItem(RECENT_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+            return parsed.filter((id): id is string => typeof id === 'string');
+        }
+    } catch {
+        // ignore corrupted recent list
+    }
+    return [];
+};
+
+/** Moves a map to the front of the "recently viewed" list (most recent first). */
+export const recordRecentMap = (mapId: string): void => {
+    const storage = getStorage();
+    if (!storage) return;
+    const next = [mapId, ...readRecentList(storage).filter((id) => id !== mapId)].slice(0, MAX_RECENT_MAPS);
+    try {
+        storage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {
+        // quota exceeded
+    }
+};
+
+/** Recently viewed map ids, most recent first. */
+export const getRecentMapIds = (limit = MAX_RECENT_MAPS): string[] => {
+    const storage = getStorage();
+    if (!storage) return [];
+    return readRecentList(storage).slice(0, limit);
 };
 
 export const getFrequentMapIds = (limit = 5): string[] => {

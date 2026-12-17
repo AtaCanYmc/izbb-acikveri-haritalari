@@ -1,4 +1,4 @@
-import {useEffect, useId, useRef, type ReactNode} from 'react';
+import {useEffect, useId, useRef, type ReactNode, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import clsx from 'clsx';
 import {X} from 'lucide-react';
@@ -16,6 +16,8 @@ export interface DialogProps {
     /** Accessible label for the close button. */
     closeLabel?: string;
     className?: string;
+    /** Element to focus when the dialog opens. Defaults to the first focusable element. */
+    initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const SIZE: Record<NonNullable<DialogProps['size']>, string> = {
@@ -39,6 +41,7 @@ export const Dialog = ({
     size = 'md',
     closeLabel = 'Kapat',
     className,
+    initialFocusRef,
 }: DialogProps) => {
     const titleId = useId();
     const descriptionId = useId();
@@ -59,7 +62,9 @@ export const Dialog = ({
         document.body.style.overflow = 'hidden';
 
         const panel = panelRef.current;
-        if (panel) {
+        if (initialFocusRef?.current) {
+            initialFocusRef.current.focus();
+        } else if (panel) {
             const [first] = getFocusableElements(panel);
             (first ?? panel).focus();
         }
@@ -102,7 +107,7 @@ export const Dialog = ({
             document.body.style.overflow = previousOverflow;
             previouslyFocused?.focus?.();
         };
-    }, [open]);
+    }, [open, initialFocusRef]);
 
     if (!open || typeof document === 'undefined') {
         return null;

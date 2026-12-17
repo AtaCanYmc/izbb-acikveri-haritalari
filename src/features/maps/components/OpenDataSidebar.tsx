@@ -29,6 +29,7 @@ import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
 import type {MapDataSourceState} from '../hooks/useOpenDataMapPage.ts';
 import type {MapDefinition, MapPoint} from '../types/mapData.ts';
+import {mapSwitcherShortcutLabel} from '../hooks/useMapSwitcherShortcut.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
 import type {FilterOptions, MapFilterState} from '../utils/filterUtils.ts';
 import {
@@ -89,6 +90,8 @@ interface OpenDataSidebarProps {
     onSetMeasureTarget?: (point: MapPoint | null) => void;
     onOpenCkanDiscovery?: () => void;
     onOpenPlatformHub?: () => void;
+    /** Opens the Ctrl/Cmd+K map switcher. When omitted a native select is shown. */
+    onOpenMapSwitcher?: () => void;
     mapEngine?: 'raster' | 'vector';
     onToggleMapEngine?: () => void;
     routeStopIds?: Set<string>;
@@ -122,7 +125,8 @@ const Header = ({
     onToggleHighContrast,
     onDownload,
     onOpenDeveloperDocs,
-}: Pick<OpenDataSidebarProps, 'mapDefinition' | 'activeMapId' | 'searchTerm' | 'onMapChange' | 'onSearchChange'> & {
+    onOpenMapSwitcher,
+}: Pick<OpenDataSidebarProps, 'mapDefinition' | 'activeMapId' | 'searchTerm' | 'onMapChange' | 'onSearchChange' | 'onOpenMapSwitcher'> & {
     onBackToHome?: () => void;
     isDarkMode: boolean;
     onToggleTheme: () => void;
@@ -131,23 +135,17 @@ const Header = ({
     onDownload: () => void;
     onOpenDeveloperDocs: () => void;
 }) => {
+    const iconButtonClass = 'h-9 w-9 rounded-control border border-line bg-surface-2 text-fg-muted hover:text-fg transition-colors flex items-center justify-center shrink-0';
+
     return (
-        <div className={clsx(
-            'p-4 sm:p-5 border-b shrink-0 transition-colors',
-            isDarkMode ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-slate-200 bg-white text-slate-900'
-        )}>
-            {/* Top action row */}
-            <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="p-4 sm:p-5 border-b border-line bg-surface text-fg shrink-0">
+            {/* Top action row (mobile only: the desktop nav rail holds these actions) */}
+            <div className="flex items-center justify-between gap-2 mb-3 md:hidden">
                 {onBackToHome && (
                     <button
                         type="button"
                         onClick={onBackToHome}
-                        className={clsx(
-                            'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors min-h-[36px]',
-                            isDarkMode
-                                ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                        )}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-xs font-semibold border border-line bg-surface-2 text-fg hover:border-line-strong transition-colors min-h-[36px]"
                         title="Tüm harita kataloğuna dön"
                     >
                         <ArrowLeft size={14} />
@@ -163,12 +161,7 @@ const Header = ({
                             aria-pressed={isHighContrast}
                             aria-label={isHighContrast ? 'Yüksek kontrast temasını kapat' : 'Yüksek kontrast temasını aç (WCAG AAA)'}
                             title="Yüksek Kontrast (WCAG AAA)"
-                            className={clsx(
-                                'h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0',
-                                isDarkMode
-                                    ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                            )}
+                            className={iconButtonClass}
                         >
                             <Contrast size={16} />
                         </button>
@@ -177,12 +170,7 @@ const Header = ({
                         type="button"
                         onClick={onToggleTheme}
                         aria-label={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
-                        className={clsx(
-                            'h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0',
-                            isDarkMode
-                                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                        )}
+                        className={iconButtonClass}
                     >
                         {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
                     </button>
@@ -190,12 +178,7 @@ const Header = ({
                         type="button"
                         onClick={onOpenDeveloperDocs}
                         aria-label="Geliştirici API dokümanları"
-                        className={clsx(
-                            'h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0',
-                            isDarkMode
-                                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                        )}
+                        className={iconButtonClass}
                         title="Geliştirici API Dokümanları"
                     >
                         <Code size={16} />
@@ -204,12 +187,7 @@ const Header = ({
                         type="button"
                         onClick={onDownload}
                         aria-label="Harita verilerini indir"
-                        className={clsx(
-                            'h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0',
-                            isDarkMode
-                                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                        )}
+                        className={iconButtonClass}
                         title="Veriyi Dışa Aktar"
                     >
                         <Download size={16} />
@@ -219,7 +197,7 @@ const Header = ({
 
             {/* Title & Category with authentic icon */}
             <div className="mb-3 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-10 h-10 rounded-card p-1.5 bg-surface border border-line shadow-e1 flex items-center justify-center shrink-0 mt-0.5">
                     <img
                         src={getCategoryConfig(mapDefinition.category).iconUrl}
                         alt=""
@@ -239,10 +217,7 @@ const Header = ({
                     <h1 className="text-xl font-bold tracking-tight leading-snug">
                         {mapDefinition.title}
                     </h1>
-                    <p className={clsx(
-                        'text-xs mt-1 leading-relaxed line-clamp-2',
-                        isDarkMode ? 'text-slate-400' : 'text-slate-500'
-                    )}>
+                    <p className="text-xs mt-1 leading-relaxed line-clamp-2 text-fg-muted">
                         {mapDefinition.description}
                     </p>
                 </div>
@@ -250,40 +225,49 @@ const Header = ({
 
             {/* Map Selector & Search Controls */}
             <div className="space-y-2.5">
-                {/* Select Map */}
-                <div className="relative">
-                    <label htmlFor="map-select-dropdown" className="sr-only">Harita Seçin</label>
-                    <select
-                        id="map-select-dropdown"
-                        value={activeMapId}
-                        onChange={(event) => onMapChange(event.target.value)}
-                        className={clsx(
-                            'w-full appearance-none px-3.5 py-2.5 pr-8 border rounded-lg text-xs font-medium outline-none transition-all cursor-pointer',
-                            isDarkMode
-                                ? 'bg-slate-800 border-slate-700 text-slate-100 focus:border-sky-500'
-                                : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-sky-500'
-                        )}
+                {onOpenMapSwitcher ? (
+                    <button
+                        type="button"
+                        onClick={onOpenMapSwitcher}
+                        aria-keyshortcuts="Control+K Meta+K"
+                        className="w-full flex items-center gap-2 px-3 py-2.5 border border-line rounded-control bg-surface-2 text-xs font-medium text-fg-muted hover:border-line-strong hover:text-fg transition-colors"
                     >
-                        {groupedMapRegistry.map(({category, maps}) => (
-                            <optgroup key={category} label={category}>
-                                {maps.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.title}
-                                    </option>
-                                ))}
-                            </optgroup>
-                        ))}
-                    </select>
-                    <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                        <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                        </svg>
+                        <Layers size={14} aria-hidden="true" className="shrink-0" />
+                        <span className="flex-1 text-left truncate">Harita değiştir</span>
+                        <kbd className="hidden md:inline-flex shrink-0 rounded border border-line bg-surface px-1.5 font-mono text-[10px] text-fg-subtle">
+                            {mapSwitcherShortcutLabel()}
+                        </kbd>
+                    </button>
+                ) : (
+                    <div className="relative">
+                        <label htmlFor="map-select-dropdown" className="sr-only">Harita Seçin</label>
+                        <select
+                            id="map-select-dropdown"
+                            value={activeMapId}
+                            onChange={(event) => onMapChange(event.target.value)}
+                            className="w-full appearance-none px-3.5 py-2.5 pr-8 border border-line rounded-control bg-surface-2 text-fg text-xs font-medium outline-none transition-all cursor-pointer focus:border-accent"
+                        >
+                            {groupedMapRegistry.map(({category, maps}) => (
+                                <optgroup key={category} label={category}>
+                                    {maps.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.title}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            ))}
+                        </select>
+                        <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle">
+                            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                            </svg>
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Instant Search Input */}
                 <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-fg-subtle">
                         <Search size={14} />
                     </div>
                     <input
@@ -292,19 +276,14 @@ const Header = ({
                         aria-label={mapDefinition.searchPlaceholder}
                         value={searchTerm}
                         onChange={(event) => onSearchChange(event.target.value)}
-                        className={clsx(
-                            'w-full pl-9 pr-8 py-2.5 border rounded-lg text-xs font-medium outline-none transition-all',
-                            isDarkMode
-                                ? 'bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-sky-500'
-                                : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-sky-500'
-                        )}
+                        className="w-full pl-9 pr-8 py-2.5 border border-line rounded-control bg-surface-2 text-fg text-xs font-medium outline-none transition-all placeholder:text-fg-subtle focus:border-accent"
                     />
                     {searchTerm && (
                         <button
                             type="button"
                             onClick={() => onSearchChange('')}
                             aria-label="Aramayı temizle"
-                            className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-fg-subtle hover:text-fg"
                         >
                             <X size={14} />
                         </button>
@@ -476,27 +455,18 @@ const FilterAndSpatialToolbar = memo(({
 
     const chipClass = (active: boolean) =>
         clsx(
-            'inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors min-h-[28px]',
+            'inline-flex items-center gap-1 px-2 py-1 rounded-control border text-[11px] font-semibold min-h-[28px]',
+            'transition-colors duration-(--dur-fast) ease-standard',
             active
-                ? 'bg-sky-600 border-sky-600 text-white'
-                : isDarkMode
-                    ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100',
+                ? 'bg-accent-soft border-accent/40 text-accent-fg'
+                : 'bg-surface border-line text-fg-muted hover:text-fg hover:border-line-strong',
         );
 
-    const selectClass = clsx(
-        'w-full px-2 py-1.5 rounded-lg border text-[11px] font-medium outline-none',
-        isDarkMode
-            ? 'bg-slate-800 border-slate-700 text-slate-100 focus:border-sky-500'
-            : 'bg-white border-slate-200 text-slate-800 focus:border-sky-500',
-    );
+    const selectClass = 'w-full px-2 py-1.5 rounded-control border border-line bg-surface text-fg text-[11px] font-medium outline-none focus:border-accent';
 
     return (
         <div
-            className={clsx(
-                'px-4 py-2 border-b space-y-2 shrink-0',
-                isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50/70 border-slate-200',
-            )}
+            className="px-4 py-2 border-b border-line bg-surface-2/60 space-y-2 shrink-0"
         >
             {/* Action Chips Row */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -556,7 +526,7 @@ const FilterAndSpatialToolbar = memo(({
                     <button
                         type="button"
                         onClick={onOpenCkanDiscovery}
-                        className={chipClass(false)}
+                        className={clsx(chipClass(false), 'md:hidden')}
                         title="CKAN Açık Veri Kataloğu'nda veri seti ara"
                     >
                         <Database size={11} />
@@ -567,7 +537,7 @@ const FilterAndSpatialToolbar = memo(({
                     <button
                         type="button"
                         onClick={onOpenPlatformHub}
-                        className={chipClass(Boolean(routeStopCount && routeStopCount > 0))}
+                        className={clsx(chipClass(Boolean(routeStopCount && routeStopCount > 0)), 'md:hidden')}
                         title="İlçe Karşılaştırma, Çoklu Rota, Analiz & Canlı Ulaşım"
                     >
                         <Compass size={11} />
@@ -1099,6 +1069,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         onSetMeasureTarget,
         onOpenCkanDiscovery,
         onOpenPlatformHub,
+        onOpenMapSwitcher,
         mapEngine,
         onToggleMapEngine,
         routeStopIds,
@@ -1123,8 +1094,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         <aside
             aria-label="Harita kontrol paneli"
             className={clsx(
-                'fixed md:relative z-(--z-panel) h-full border-r transition-[width,transform] duration-200 ease-out flex flex-col overflow-hidden',
-                isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200',
+                'fixed md:relative z-(--z-panel) h-full border-r border-line bg-surface text-fg transition-[width,transform] duration-(--dur-base) ease-standard flex flex-col overflow-hidden',
                 isSidebarOpen
                     ? 'w-[320px] sm:w-[360px] md:w-[380px] translate-x-0'
                     : 'w-0 -translate-x-full md:translate-x-0 md:w-0'
@@ -1144,6 +1114,7 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                     onToggleHighContrast={onToggleHighContrast}
                     onDownload={onDownload}
                     onOpenDeveloperDocs={onOpenDeveloperDocs}
+                    onOpenMapSwitcher={onOpenMapSwitcher}
                 />
                 <DataFreshnessBar
                     mapDefinition={mapDefinition}

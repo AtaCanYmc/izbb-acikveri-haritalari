@@ -1,4 +1,4 @@
-import {ChevronLeft, Menu, ArrowLeft, Layers, RefreshCw, FilterX, ExternalLink} from 'lucide-react';
+import {Menu, ArrowLeft, ChevronDown, Layers, RefreshCw, FilterX, ExternalLink} from 'lucide-react';
 import {toast, Toaster} from 'react-hot-toast';
 import {lazy, Suspense, useRef, useState, useCallback, useMemo} from 'react';
 import clsx from 'clsx';
@@ -6,6 +6,9 @@ import {HomePage} from '../components/HomePage.tsx';
 import {DeveloperDocsModal} from '../../../components/DeveloperDocsModal.tsx';
 import {LocationPermissionWarning} from '../components/LocationPermissionWarning.tsx';
 import {OpenDataSidebar} from '../components/OpenDataSidebar.tsx';
+import {NavRail} from '../components/NavRail.tsx';
+import {MapSwitcher} from '../components/MapSwitcher.tsx';
+import {useMapSwitcherShortcut} from '../hooks/useMapSwitcherShortcut.ts';
 import {SelectedPointCard} from '../components/SelectedPointCard.tsx';
 import {SEOMetadata} from '../../../components/SEOMetadata.tsx';
 import {TOTAL_MAP_COUNT} from '../config/mapRegistry.ts';
@@ -39,44 +42,19 @@ const PlatformHubModal = lazy(() =>
     import('../components/PlatformHubModal.tsx').then((module) => ({default: module.PlatformHubModal})),
 );
 
-const DesktopSidebarToggleButton = ({
-    isSidebarOpen,
-    onToggle,
-    isDarkMode,
-}: {
-    isSidebarOpen: boolean;
-    onToggle: () => void;
-    isDarkMode: boolean;
-}) => {
-    return (
-        <button
-            type="button"
-            onClick={onToggle}
-            aria-label={isSidebarOpen ? 'Yan paneli daralt' : 'Yan paneli genişlet'}
-            className={clsx(
-                'absolute top-4 z-(--z-map-controls) h-11 w-11 rounded-xl shadow-lg border transition-all duration-200 hidden md:flex items-center justify-center min-h-[44px] min-w-[44px]',
-                isDarkMode
-                    ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50',
-                isSidebarOpen ? 'left-[392px]' : 'left-4'
-            )}
-        >
-            {isSidebarOpen ? <ChevronLeft size={20} /> : <Menu size={20} />}
-        </button>
-    );
-};
-
 const MobileFloatingHeader = ({
     mapTitle,
     category,
     onBackToHome,
     onToggleSidebar,
+    onOpenMapSwitcher,
     isDarkMode,
 }: {
     mapTitle: string;
     category?: string;
     onBackToHome: () => void;
     onToggleSidebar: () => void;
+    onOpenMapSwitcher: () => void;
     isDarkMode: boolean;
 }) => {
     const catConfig = category ? getCategoryConfig(category) : null;
@@ -99,20 +77,26 @@ const MobileFloatingHeader = ({
                 <span>Haritalar</span>
             </button>
 
-            {/* Map title badge with category icon */}
-            <div className={clsx(
-                'pointer-events-auto px-3 py-2 rounded-xl border shadow-md flex items-center gap-2 text-xs font-bold truncate max-w-[55%] min-h-[44px]',
-                isDarkMode
-                    ? 'bg-slate-900/95 border-slate-700 text-sky-400 backdrop-blur-md'
-                    : 'bg-white/95 border-slate-200 text-sky-700 backdrop-blur-md'
-            )}>
+            {/* Map title: opens the map switcher */}
+            <button
+                type="button"
+                onClick={onOpenMapSwitcher}
+                aria-label={`Harita değiştir. Açık harita: ${mapTitle}`}
+                className={clsx(
+                    'pointer-events-auto px-3 py-2 rounded-xl border shadow-md flex items-center gap-2 text-xs font-bold min-w-0 max-w-[55%] min-h-[44px]',
+                    isDarkMode
+                        ? 'bg-slate-900/95 border-slate-700 text-sky-400 backdrop-blur-md'
+                        : 'bg-white/95 border-slate-200 text-sky-700 backdrop-blur-md'
+                )}
+            >
                 {catConfig ? (
                     <img src={catConfig.iconUrl} alt="" aria-hidden="true" className="w-4 h-4 object-contain shrink-0" />
                 ) : (
                     <Layers size={14} className="shrink-0" />
                 )}
                 <span className="truncate">{mapTitle}</span>
-            </div>
+                <ChevronDown size={14} aria-hidden="true" className="shrink-0 opacity-70" />
+            </button>
 
             {/* Menu trigger */}
             <button
@@ -249,6 +233,7 @@ export const OpenDataMapPage = ({
     const [isCkanDiscoveryOpen, setIsCkanDiscoveryOpen] = useState(false);
     const [isPlatformHubOpen, setIsPlatformHubOpen] = useState(false);
     const [mapEngine, setMapEngine] = useState<'raster' | 'vector'>('raster');
+    const [isMapSwitcherOpen, setIsMapSwitcherOpen] = useState(false);
     const [routeStops, setRouteStops] = useState<MapPoint[]>([]);
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
@@ -284,6 +269,16 @@ export const OpenDataMapPage = ({
         setShowLocationWarning,
         handleRetryLocationPermission,
     } = useOpenDataMapPage(mapDefinition, userLocation);
+
+    const handleOpenMapSwitcher = useCallback(() => {
+        setIsMapSwitcherOpen(true);
+    }, []);
+
+    const handleCloseMapSwitcher = useCallback(() => {
+        setIsMapSwitcherOpen(false);
+    }, []);
+
+    useMapSwitcherShortcut(handleOpenMapSwitcher);
 
     const handleOpenCkanDiscovery = useCallback(() => {
         setIsCkanDiscoveryOpen(true);
@@ -421,11 +416,18 @@ export const OpenDataMapPage = ({
                 />
                 <Toaster position="bottom-center" />
                 <HomePage
+                    onOpenMapSwitcher={handleOpenMapSwitcher}
                     onSelectMap={(mapId) => setMapId(mapId)}
                     isDarkMode={isDarkMode}
                     onToggleTheme={onToggleTheme}
                     isHighContrast={isHighContrast}
                     onToggleHighContrast={onToggleHighContrast}
+                />
+                <MapSwitcher
+                    open={isMapSwitcherOpen}
+                    onClose={handleCloseMapSwitcher}
+                    onSelectMap={setMapId}
+                    activeMapId={activeMapId}
                 />
             </>
         );
@@ -446,11 +448,21 @@ export const OpenDataMapPage = ({
             />
             <Toaster position="bottom-center" />
 
-            {/* Desktop Sidebar Toggle Button */}
-            <DesktopSidebarToggleButton
+            {/* Desktop navigation rail (md and up) */}
+            <NavRail
                 isSidebarOpen={isSidebarOpen}
-                onToggle={handleToggleSidebar}
+                onToggleSidebar={handleToggleSidebar}
+                onBackToHome={handleBackToHome}
+                onOpenMapSwitcher={handleOpenMapSwitcher}
+                onOpenCkanDiscovery={handleOpenCkanDiscovery}
+                onOpenPlatformHub={handleOpenPlatformHub}
+                onDownload={handleOpenDownloadModal}
+                onOpenDeveloperDocs={handleOpenDeveloperDocs}
                 isDarkMode={isDarkMode}
+                onToggleTheme={onToggleTheme}
+                isHighContrast={isHighContrast}
+                onToggleHighContrast={onToggleHighContrast}
+                routeStopCount={routeStops.length}
             />
 
             {/* Mobile Top Floating Header */}
@@ -459,6 +471,7 @@ export const OpenDataMapPage = ({
                 category={mapDef.category}
                 onBackToHome={handleBackToHome}
                 onToggleSidebar={handleToggleSidebar}
+                onOpenMapSwitcher={handleOpenMapSwitcher}
                 isDarkMode={isDarkMode}
             />
 
@@ -479,6 +492,7 @@ export const OpenDataMapPage = ({
                 measureTargetPoint={measureTargetPoint}
                 hasUserLocation={Boolean(userLocation)}
                 onMapChange={setMapId}
+                onOpenMapSwitcher={handleOpenMapSwitcher}
                 onSearchChange={setSearchTerm}
                 onUpdateFilters={updateFilters}
                 onResetFilters={resetFilters}
@@ -585,6 +599,13 @@ export const OpenDataMapPage = ({
             </main>
 
             {/* Modals */}
+            <MapSwitcher
+                open={isMapSwitcherOpen}
+                onClose={handleCloseMapSwitcher}
+                onSelectMap={setMapId}
+                activeMapId={activeMapId}
+            />
+
             {isDownloadModalOpen && (
                 <Suspense fallback={null}>
                     <DownloadModal

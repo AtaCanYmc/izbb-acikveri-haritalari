@@ -15,7 +15,7 @@ import {
     measurePointToPoint,
     type LatLngPoint,
 } from "../utils/geospatial.ts";
-import {readCachedMapEntry, recordMapView, writeCachedMapPoints} from "../utils/offlineCache.ts";
+import {readCachedMapEntry, recordMapView, recordRecentMap, writeCachedMapPoints} from "../utils/offlineCache.ts";
 import {consumeLastAdaptationStats} from "../services/mapDataAdapter.ts";
 import {recordDatasetHealth} from "../services/dataHealth.ts";
 import type {GeoBounds} from "../utils/viewportBounds.ts";
@@ -132,6 +132,7 @@ export const useOpenDataMapPage = (
 
         const loadPoints = async () => {
             recordMapView(mapDefinition.id);
+            recordRecentMap(mapDefinition.id);
             setErrorMessage(null);
 
             const freshCache = readCachedMapEntry(mapDefinition.id);
