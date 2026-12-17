@@ -1,6 +1,8 @@
 import type {ReactNode} from 'react';
 import clsx from 'clsx';
 import {
+    BarChart3,
+    Route,
     Code,
     Compass,
     Contrast,
@@ -24,6 +26,11 @@ export interface NavRailProps {
     onOpenMapSwitcher: () => void;
     onOpenCkanDiscovery: () => void;
     onOpenPlatformHub: () => void;
+    /** Opens district comparison / route planning in the side panel. */
+    onOpenDistrictComparison?: () => void;
+    onOpenRoutePlanner?: () => void;
+    /** Which panel tool is showing, so its rail item reads as pressed. */
+    activePanelView?: 'list' | 'districts' | 'route';
     onOpenDatasetInfo?: () => void;
     onDownload: () => void;
     onOpenDeveloperDocs: () => void;
@@ -31,7 +38,7 @@ export interface NavRailProps {
     onToggleTheme: () => void;
     isHighContrast?: boolean;
     onToggleHighContrast?: () => void;
-    /** Number of stops in the multi-stop route, shown as a badge on the analysis item. */
+    /** Number of stops in the multi-stop route, shown as a badge on the route item. */
     routeStopCount?: number;
 }
 
@@ -92,6 +99,9 @@ export const NavRail = ({
     onOpenMapSwitcher,
     onOpenCkanDiscovery,
     onOpenPlatformHub,
+    onOpenDistrictComparison,
+    onOpenRoutePlanner,
+    activePanelView = 'list',
     onOpenDatasetInfo,
     onDownload,
     onOpenDeveloperDocs,
@@ -132,11 +142,27 @@ export const NavRail = ({
             <RailButton label="Veri seti bilgisi" icon={<Info size={20}/>} onClick={onOpenDatasetInfo}/>
         )}
         <RailButton label="Açık veri kataloğu (CKAN)" icon={<Database size={20}/>} onClick={onOpenCkanDiscovery}/>
+        {onOpenDistrictComparison && (
+            <RailButton
+                label="İlçe karşılaştırma"
+                icon={<BarChart3 size={20}/>}
+                onClick={onOpenDistrictComparison}
+                pressed={activePanelView === 'districts'}
+            />
+        )}
+        {onOpenRoutePlanner && (
+            <RailButton
+                label="Rota planlayıcı"
+                icon={<Route size={20}/>}
+                onClick={onOpenRoutePlanner}
+                pressed={activePanelView === 'route'}
+                badge={routeStopCount}
+            />
+        )}
         <RailButton
-            label="Analiz ve rota merkezi"
+            label="Platform merkezi: veri sağlığı, çevrimdışı ve canlı ulaşım"
             icon={<Compass size={20}/>}
             onClick={onOpenPlatformHub}
-            badge={routeStopCount}
         />
         <RailButton label="Harita verilerini indir" icon={<Download size={20}/>} onClick={onDownload}/>
         <RailButton label="Geliştirici API dokümanları" icon={<Code size={20}/>} onClick={onOpenDeveloperDocs}/>

@@ -57,12 +57,14 @@ Leaflet panes render inside a `z-0` map wrapper, so they always stay below this 
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Navigation rail | [`NavRail.tsx`](../src/features/maps/components/NavRail.tsx) | Desktop only (`md` and up), 56 px wide. Holds app-level actions: home, map switcher, panel toggle, CKAN catalogue, analysis hub, download, API docs, contrast and theme. On mobile the same actions stay in the panel header, which hides them from `md` up |
+| Navigation rail | [`NavRail.tsx`](../src/features/maps/components/NavRail.tsx) | Desktop only (`md` and up), 56 px wide. Holds app-level actions: home, map switcher, panel toggle, CKAN catalogue, district comparison and route planner (panel views, pressed while open; the route item carries the stop count), platform hub, download, API docs, contrast and theme. On mobile the same actions stay in the panel header, which hides them from `md` up |
 | Map switcher | [`MapSwitcher.tsx`](../src/features/maps/components/MapSwitcher.tsx) | Command palette on `Dialog`. Opens with Ctrl/Cmd+K anywhere (`useMapSwitcherShortcut`), the rail, the panel's "Harita değiştir" button, the mobile title pill or the home header. Combobox + listbox: focus stays in the input, arrows move `aria-activedescendant`, Enter opens. Without a query it lists recently viewed maps, then every map by category |
 | Recently viewed | `recordRecentMap` / `getRecentMapIds` in `offlineCache.ts` | Most recent first, at most 8, stored in `localStorage` (`izbb-map-recent`) on this device only. Shown in the switcher and on the home page |
 | Dataset information | [`DatasetInfoDialog.tsx`](../src/features/maps/components/DatasetInfoDialog.tsx) | Opened from the panel's "Bilgi" button or the rail. Shows source, licence, loaded and filtered record counts, live/cache state, last sync, the stored validation summary (`dataHealth.ts`), the offline copy and export formats. It shows only values the app already keeps and says so when one is missing |
 
-Every modal (download, CKAN catalogue, API docs, analysis hub, dataset information, map switcher) is built on `Dialog`. Do not add a hand-rolled overlay: focus trap, Escape, focus return and scroll lock come from `Dialog`. Tabs inside a dialog use `role="tablist"` with arrow, Home and End keys, as in `PlatformHubModal`.
+**Panel views.** Tools that work alongside the map open inside the side panel, not in a dialog: `PanelView` in [`OpenDataSidebar.tsx`](../src/features/maps/components/OpenDataSidebar.tsx) switches the area under the panel header between the list, district comparison and the route planner ([`components/analysis/`](../src/features/maps/components/analysis/)). [`PanelToolView`](../src/features/maps/components/analysis/PanelToolView.tsx) gives each tool a heading (focused on open) and a "Listeye dön" button. The page owns the view so the rail can open it, and opening a tool also opens a closed panel. Use a dialog only for tasks that do not need the map.
+
+Every modal (download, CKAN catalogue, API docs, platform hub, dataset information, map switcher) is built on `Dialog`. Do not add a hand-rolled overlay: focus trap, Escape, focus return and scroll lock come from `Dialog`. Tabs inside a dialog use `role="tablist"` with arrow, Home and End keys, as in `PlatformHubModal`.
 
 ## Map workspace
 

@@ -109,26 +109,25 @@ describe('shared Dialog migration', () => {
         render(
             <PlatformHubModal
                 isOpen
-                initialTab="districts"
+                initialTab="analytics"
                 onClose={vi.fn()}
                 mapDefinition={map}
                 points={points}
-                routeStops={[]}
-                onUpdateRouteStops={vi.fn()}
                 userLocation={null}
             />,
         );
         const tablist = screen.getByRole('tablist', {name: 'Platform araçları'});
         const selected = within(tablist).getByRole('tab', {selected: true});
-        expect(selected.textContent).toContain('İlçe Karşılaştırma');
+        expect(selected.textContent).toContain('Analiz');
         expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(selected.id);
+        // District comparison and route planning moved to the side panel.
+        expect(within(tablist).queryByRole('tab', {name: /İlçe|Rota/})).toBeNull();
         fireEvent.keyDown(selected, {key: 'ArrowLeft'});
         const health = within(tablist).getByRole('tab', {selected: true});
         expect(health.textContent).toContain('Veri Sağlığı');
         expect(document.activeElement).toBe(health);
         // Stays clear of the live-transit tab, which would call the network.
         fireEvent.keyDown(health, {key: 'ArrowRight'});
-        fireEvent.keyDown(document.activeElement!, {key: 'ArrowRight'});
-        expect(within(tablist).getByRole('tab', {selected: true}).textContent).toContain('Rota (0)');
+        expect(within(tablist).getByRole('tab', {selected: true}).textContent).toContain('Analiz');
     });
 });

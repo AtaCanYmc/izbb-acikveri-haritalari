@@ -261,6 +261,36 @@ test.describe('Map state and legend', () => {
     });
 });
 
+test('plans a route in the side panel instead of a dialog', async ({page}) => {
+    await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockPharmacies),
+    }));
+    await page.goto('/?map=nobetci-eczaneler');
+    const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
+    await sidebar.getByRole('button', {name: 'Konak Nöbetçi Eczanesi: rotaya ekle'}).click();
+    await sidebar.getByRole('button', {name: 'Bornova Nöbetçi Eczanesi: rotaya ekle'}).click();
+    await expect(sidebar.getByRole('button', {name: 'Konak Nöbetçi Eczanesi: rotadan çıkar'})).toHaveAttribute('aria-pressed', 'true');
+
+    await sidebar.getByRole('button', {name: 'Rota (2)'}).click();
+    const planner = sidebar.getByRole('region', {name: 'Rota planlayıcı'});
+    await expect(planner.getByRole('list', {name: 'Rota durakları'}).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('list', {name: 'Harita göstergesi'})).toContainText('Çok duraklı rota');
+
+    await planner.getByRole('button', {name: 'Konak Nöbetçi Eczanesi durağını kaldır'}).click();
+    await expect(planner.getByRole('list', {name: 'Rota durakları'}).getByRole('listitem')).toHaveCount(1);
+
+    // The rail opens the same view; the back button returns to the list.
+    await planner.getByRole('button', {name: 'Listeye dön'}).click();
+    await expect(sidebar.getByRole('status')).toContainText('lokasyon');
+    const rail = page.getByRole('navigation', {name: 'Uygulama gezinmesi'});
+    await rail.getByRole('button', {name: 'İlçe karşılaştırma'}).click();
+    await expect(sidebar.getByRole('table', {name: 'İlçe karşılaştırması'})).toContainText('Bornova');
+    await expect(rail.getByRole('button', {name: 'İlçe karşılaştırma'})).toHaveAttribute('aria-pressed', 'true');
+});
+
 /** Pixels close to the user-position blue (#2563eb) in a screenshot of the element. */
 const countUserDotPixels = async (page: import('@playwright/test').Page, element: import('@playwright/test').Locator) => {
     const png = (await element.screenshot()).toString('base64');

@@ -108,12 +108,14 @@ describe('NavRail', () => {
             onOpenMapSwitcher: vi.fn(),
             onOpenCkanDiscovery: vi.fn(),
             onOpenPlatformHub: vi.fn(),
+            onOpenDistrictComparison: vi.fn(),
+            onOpenRoutePlanner: vi.fn(),
             onDownload: vi.fn(),
             onOpenDeveloperDocs: vi.fn(),
             onToggleTheme: vi.fn(),
             onToggleHighContrast: vi.fn(),
         };
-        render(<NavRail isSidebarOpen isDarkMode={false} routeStopCount={2} {...handlers}/>);
+        render(<NavRail isSidebarOpen isDarkMode={false} routeStopCount={2} activePanelView="route" {...handlers}/>);
         const nav = screen.getByRole('navigation', {name: 'Uygulama gezinmesi'});
         fireEvent.click(within(nav).getByRole('button', {name: 'Harita değiştir'}));
         expect(handlers.onOpenMapSwitcher).toHaveBeenCalled();
@@ -123,7 +125,13 @@ describe('NavRail', () => {
         expect(handlers.onToggleSidebar).toHaveBeenCalled();
         fireEvent.click(within(nav).getByRole('button', {name: 'Tüm haritalar'}));
         expect(handlers.onBackToHome).toHaveBeenCalled();
-        expect(within(nav).getByRole('button', {name: 'Analiz ve rota merkezi'}).textContent).toContain('2');
+        const route = within(nav).getByRole('button', {name: 'Rota planlayıcı'});
+        expect(route.textContent).toContain('2');
+        expect(route.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(within(nav).getByRole('button', {name: 'İlçe karşılaştırma'}));
+        expect(handlers.onOpenDistrictComparison).toHaveBeenCalled();
+        fireEvent.click(within(nav).getByRole('button', {name: /^Platform merkezi/}));
+        expect(handlers.onOpenPlatformHub).toHaveBeenCalled();
         expect(within(nav).getByRole('button', {name: 'Koyu temaya geç'})).toBeTruthy();
     });
 });
