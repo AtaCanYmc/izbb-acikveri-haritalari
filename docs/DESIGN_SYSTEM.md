@@ -60,6 +60,9 @@ Leaflet panes render inside a `z-0` map wrapper, so they always stay below this 
 | Navigation rail | [`NavRail.tsx`](../src/features/maps/components/NavRail.tsx) | Desktop only (`md` and up), 56 px wide. Holds app-level actions: home, map switcher, panel toggle, CKAN catalogue, analysis hub, download, API docs, contrast and theme. On mobile the same actions stay in the panel header, which hides them from `md` up |
 | Map switcher | [`MapSwitcher.tsx`](../src/features/maps/components/MapSwitcher.tsx) | Command palette on `Dialog`. Opens with Ctrl/Cmd+K anywhere (`useMapSwitcherShortcut`), the rail, the panel's "Harita değiştir" button, the mobile title pill or the home header. Combobox + listbox: focus stays in the input, arrows move `aria-activedescendant`, Enter opens. Without a query it lists recently viewed maps, then every map by category |
 | Recently viewed | `recordRecentMap` / `getRecentMapIds` in `offlineCache.ts` | Most recent first, at most 8, stored in `localStorage` (`izbb-map-recent`) on this device only. Shown in the switcher and on the home page |
+| Dataset information | [`DatasetInfoDialog.tsx`](../src/features/maps/components/DatasetInfoDialog.tsx) | Opened from the panel's "Bilgi" button or the rail. Shows source, licence, loaded and filtered record counts, live/cache state, last sync, the stored validation summary (`dataHealth.ts`), the offline copy and export formats. It shows only values the app already keeps and says so when one is missing |
+
+Every modal (download, CKAN catalogue, API docs, analysis hub, dataset information, map switcher) is built on `Dialog`. Do not add a hand-rolled overlay: focus trap, Escape, focus return and scroll lock come from `Dialog`. Tabs inside a dialog use `role="tablist"` with arrow, Home and End keys, as in `PlatformHubModal`.
 
 ## Map markers
 

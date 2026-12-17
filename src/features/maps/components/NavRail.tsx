@@ -7,6 +7,7 @@ import {
     Database,
     Download,
     House,
+    Info,
     Moon,
     PanelLeftClose,
     PanelLeftOpen,
@@ -23,6 +24,7 @@ export interface NavRailProps {
     onOpenMapSwitcher: () => void;
     onOpenCkanDiscovery: () => void;
     onOpenPlatformHub: () => void;
+    onOpenDatasetInfo?: () => void;
     onDownload: () => void;
     onOpenDeveloperDocs: () => void;
     isDarkMode: boolean;
@@ -90,6 +92,7 @@ export const NavRail = ({
     onOpenMapSwitcher,
     onOpenCkanDiscovery,
     onOpenPlatformHub,
+    onOpenDatasetInfo,
     onDownload,
     onOpenDeveloperDocs,
     isDarkMode,
@@ -125,6 +128,9 @@ export const NavRail = ({
 
         <div aria-hidden="true" className="my-2 h-px w-8 bg-line"/>
 
+        {onOpenDatasetInfo && (
+            <RailButton label="Veri seti bilgisi" icon={<Info size={20}/>} onClick={onOpenDatasetInfo}/>
+        )}
         <RailButton label="Açık veri kataloğu (CKAN)" icon={<Database size={20}/>} onClick={onOpenCkanDiscovery}/>
         <RailButton
             label="Analiz ve rota merkezi"

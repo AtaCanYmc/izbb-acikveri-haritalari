@@ -156,3 +156,33 @@ test.describe('App shell', () => {
         await expect(recent.getByRole('button').first()).toHaveText(/WiZmirNET/i);
     });
 });
+
+test.describe('Dataset explorer', () => {
+    test('opens dataset information from the panel and hands off to export', async ({page}) => {
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockPharmacies),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const sidebar = page.getByRole('complementary', {name: 'Harita kontrol paneli'});
+        await expect(sidebar.getByRole('status')).toContainText('2 lokasyon bulundu');
+
+        const opener = sidebar.getByRole('button', {name: 'Veri seti bilgisi'});
+        await opener.click();
+        const info = page.getByRole('dialog', {name: 'Veri seti bilgisi'});
+        await expect(info).toBeVisible();
+        await expect(info).toContainText('CC BY 4.0');
+        await expect(info).toContainText('Canlı veri');
+        await expect(info).toContainText('Geçerli kayıt oranı');
+
+        await page.keyboard.press('Escape');
+        await expect(info).toBeHidden();
+        await expect(opener).toBeFocused();
+
+        await opener.click();
+        await info.getByRole('button', {name: 'Dışa aktar'}).click();
+        await expect(page.getByRole('dialog', {name: 'Veri Dışa Aktarımı'})).toBeVisible();
+    });
+});

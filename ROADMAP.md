@@ -82,7 +82,8 @@ A phased redesign that preserves every route, dataset, API integration and expor
 - [x] **Phase C — Feature details & mobile sheet:** detail card with category, source, last sync and copyable coordinates (placeholder "Bilinmiyor" fields hidden); snap-point bottom sheet on mobile with the selected feature kept above it; map visible by default on phones; Escape no longer closes details while a dialog or text field is active.
 - [x] **Phase D — App shell:** desktop navigation rail, searchable map switcher (Ctrl/Cmd+K), recently viewed maps, sidebar header and toolbar on design tokens, and a lighter home hero.
 - [ ] **Phase D follow-up — Panel decomposition:** split `OpenDataSidebar.tsx` into files, a layers popover (heatmap, nearby radius, engine), and desktop feature details inside the panel.
-- [ ] **Phase E — Data explorer & analysis:** dataset explorer (source, formats, record count, last sync) and Platform Hub tools as panel views; all modals moved to the shared `Dialog`.
+- [x] **Phase E — Data explorer & dialogs:** dataset information dialog (source, licence, record counts, live/cache, last sync, validation summary, offline copy, export formats); all modals moved to the shared `Dialog`; analysis hub tabs as an accessible tablist.
+- [ ] **Phase E follow-up — Analysis tools as panel views:** show district comparison and route planning inside the side panel instead of a modal.
 - [ ] **Phase F — Map state & vector parity:** optional `lat`/`lng`/`z` URL state, MapLibre selection, clusters, theme switching without a remount and PNG export, themed toasts, and a legend.
 
 ---
