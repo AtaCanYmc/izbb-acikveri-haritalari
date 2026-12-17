@@ -40,7 +40,12 @@ export const useOpenDataMapPage = (
     const [measureTargetPoint, setMeasureTargetPoint] = useState<MapPoint | null>(null);
     const [viewportBounds, setViewportBounds] = useState<GeoBounds | null>(null);
     const [loading, setLoading] = useState(true);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    // Map-first on phones: the drawer starts closed below the md breakpoint.
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+        typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+            ? true
+            : window.matchMedia('(min-width: 768px)').matches,
+    );
     const [dataSource, setDataSource] = useState<MapDataSourceState>(null);
     const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);

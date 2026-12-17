@@ -99,3 +99,29 @@ test.describe('Map workspace states', () => {
         await expect(page.locator('.km-marker[title="Konak Nöbetçi Eczanesi"]')).toBeVisible();
     });
 });
+
+test.describe('Mobile map-first layout', () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+    test('opens on the map and shows feature details in a bottom sheet', async ({page}) => {
+        await page.route('**/api/ibb/nobetcieczaneler**', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockPharmacies),
+        }));
+
+        await page.goto('/?map=nobetci-eczaneler');
+        const marker = page.locator('.km-marker[title="Konak Nöbetçi Eczanesi"]');
+        await expect(marker).toBeVisible();
+        await expect(page.getByRole('complementary', {name: 'Harita kontrol paneli'})).not.toBeInViewport();
+
+        await marker.click();
+        const sheet = page.getByRole('region', {name: 'Seçili konum detayları'});
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('heading', {name: 'Konak Nöbetçi Eczanesi'})).toBeVisible();
+        await expect(sheet).toHaveAttribute('data-snap', 'half');
+
+        await sheet.getByRole('button', {name: 'Detayları tam ekran aç'}).press('Enter');
+        await expect(sheet).toHaveAttribute('data-snap', 'full');
+    });
+});
