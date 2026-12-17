@@ -8,6 +8,13 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary', 'html'],
+      reportsDirectory: './coverage',
+      include: ['src/features/maps/services/**/*.ts', 'src/features/maps/utils/**/*.ts', 'src/utils/**/*.ts'],
+      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/workers/**'],
+    },
   },
   resolve: {
     alias: {
@@ -15,4 +22,3 @@ export default defineConfig({
     },
   },
 });
-

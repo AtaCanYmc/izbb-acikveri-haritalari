@@ -8,7 +8,7 @@
 
 # İzmir Açık Veri Haritaları
 
-İzmir Büyükşehir Belediyesi Açık Veri Portalı API servislerini kullanarak 36 belediye veri kümesini Leaflet tabanlı etkileşimli haritalar üzerinde görselleştiren web uygulaması.
+İzmir Büyükşehir Belediyesi Açık Veri Portalı API servislerini kullanarak 42 belediye veri kümesini Leaflet tabanlı etkileşimli haritalar üzerinde görselleştiren web uygulaması.
 
 Canlı uygulama: [izmirharitalari.atacanymc.com.tr](https://izmirharitalari.atacanymc.com.tr/)
 
@@ -104,18 +104,18 @@ flowchart TD
 
 ## Harita Kapsamı ve Veri Kümeleri
 
-Uygulama toplam 36 bağımsız harita katmanını 8 ana kategoride sunar:
+Uygulama toplam 42 bağımsız harita katmanını 8 ana kategoride sunar:
 
 | Kategori | Katman Sayısı | Veri Kümeleri |
 | --- | --- | --- |
 | **Sağlık** | 5 | Nöbetçi Eczaneler, Tüm Eczaneler, Hastaneler, Aile Sağlığı Merkezleri, Veterinerlikler |
-| **Ulaşım** | 4 | Otoparklar, Taksi Durakları, Tren Garları, Vapur İskeleleri |
+| **Ulaşım** | 6 | Otoparklar, Taksi Durakları, Tren Garları, Vapur İskeleleri, BİSİM Bisiklet İstasyonları, Otobüs Terminalleri |
 | **Kültür ve Sanat** | 8 | Kütüphaneler, Kültür Merkezleri, Müzeler, Sinemalar, Tiyatrolar, Sergi Salonları, Senfoni Orkestrası, Opera ve Bale |
 | **Tarihi Miras** | 7 | Antik Kentler, Antik Yapılar, Köşk ve Konaklar, Kule ve Heykeller, Tarihi Çarşı ve Hanlar, Tarihi Su Yapıları, Tarihi Yapılar |
-| **Rekreasyon** | 4 | Plajlar, Hamamlar, Kaplıcalar, Fuar Alanları |
+| **Rekreasyon** | 6 | Plajlar, Hamamlar, Kaplıcalar, Fuar Alanları, Spor Salonları, Stadyumlar |
 | **Eğitim** | 3 | Üniversiteler, Liseler, Anaokulları |
-| **Kamu ve Hizmet** | 3 | Muhtarlıklar, İzBB Hizmet Noktaları, Semt Pazarları |
-| **Altyapı ve Acil Durum** | 2 | WiZmirNET Ücretsiz İnternet Noktaları, Afet Toplanma Alanları |
+| **Kamu ve Hizmet** | 4 | Muhtarlıklar, İzBB Hizmet Noktaları, Semt Pazarları, İzmir Meydanları |
+| **Altyapı ve Acil Durum** | 3 | WiZmirNET Ücretsiz İnternet Noktaları, Afet Toplanma Alanları, İtfaiye Grupları |
 
 ---
 
@@ -124,7 +124,9 @@ Uygulama toplam 36 bağımsız harita katmanını 8 ana kategoride sunar:
 - **İşaretçi Gruplama:** Yoğun koordinat kümelerinde `leaflet.markercluster` ile istemci taraflı performans optimizasyonu.
 - **Dinamik Karo Katmanı:** Açık ve koyu tema geçişine duyarlı CARTO raster karo entegrasyonu.
 - **Kullanıcı Konumu:** Tarayıcı Geolocation API üzerinden anlık koordinat tespiti ve yarıçap odaklaması.
-- **Arama ve Filtreleme:** İlçe, mahalle ve mekan adına göre istemci tarafında anlık veri filtreleme.
+- **Gelişmiş Filtreleme ve URL Paylaşımı:** İlçe, mahalle, kategori/rozet ve harita görünüm alanına göre eş zamanlı çoklu filtreleme, anlık sonuç sayısı (`aria-live="polite"`) ve tek tıkla kopyalanabilir URL filtre durumu.
+- **Coğrafi Analiz ve Yakınımdaki Hizmetler:** Ayarlanabilir yarıçapta (`1–25 km`) mesafe sıralamalı yakınımdaki hizmetler, etkileşimli Canvas ısı haritası, ilçe bazlı yoğunluk dağılımı ve iki nokta arası mesafe ölçümü.
+- **CKAN Veri Kataloğu Keşfi:** `izmir-open-data-js` v2.4.0 CKAN API entegrasyonu ile İzmir Açık Veri Portalı veri setlerini uygulama içinden arama.
 - **Veri Dışa Aktarma:** Seçili harita verilerini PNG ekran görüntüsü, GeoJSON, CSV, JSON veya tek dosyalık çevrimdışı HTML harita formatında indirme.
 - **Veri Güvenilirliği ve GeoJSON Katmanı:** `izmir-open-data-js` v2.4.0 (`toGeoJSON`, `extractCoordinates`) ve Zod çalışma zamanı doğrulaması, `(0, 0)`/hatalı koordinat temizliği, mükerrer nokta ayıklama ve timeout/retry mekanizması.
 - **Veri Güncelliği ve Atıf:** Her haritada canlı/önbellek/çevrimdışı kaynak göstergesi, son güncelleme zamanı, manuel yenileme ve veri seti bazlı **CC BY 4.0** kaynak bağlantısı.
@@ -139,7 +141,7 @@ Uygulama toplam 36 bağımsız harita katmanını 8 ana kategoride sunar:
 - **Harita Kütüphaneleri:** Leaflet 1.9, React-Leaflet 5, Leaflet MarkerCluster 1.5
 - **Stil ve Arayüz:** Tailwind CSS v4, Lucide React
 - **Veri Sağlayıcı ve Doğrulama:** `izmir-open-data-js` v2.4.0, Zod
-- **Test ve Tip Kontrolü:** Vitest 5.1, ESLint 9, TypeScript `tsc`
+- **Test ve Tip Kontrolü:** Vitest 5.1 (`@vitest/coverage-v8`), Testing Library, Playwright E2E, ESLint 9, TypeScript `tsc`, Lighthouse CI
 
 ---
 
@@ -199,8 +201,11 @@ npm run lint
 # TypeScript derleyici tip kontrolü
 npm run type-check
 
-# Birim testlerini tek seferlik çalıştır
-npm test -- --run
+# Birim, entegrasyon ve bileşen testlerini kapsam (coverage) raporuyla çalıştır
+npm run test:coverage -- --run
+
+# Playwright E2E testlerini çalıştır
+npm run test:e2e
 
 # Üretim derlemesi oluştur
 npm run build
@@ -214,7 +219,7 @@ GitHub Actions üzerinde çalışan otomatik iş akışları:
 
 1. **Code Quality (`.github/workflows/quality.yml`):**
    - Her `push` ve `pull_request` tetiklemesinde çalışır.
-   - ESLint, TypeScript `type-check`, Vitest birim testleri ve üretim derleme adımlarını doğrular.
+   - ESLint, TypeScript `type-check`, Vitest kapsam (coverage) raporu, üretim derlemesi, Playwright E2E testleri ve Lighthouse Core Web Vitals denetimlerini çalıştırır.
 
 2. **Deploy (`.github/workflows/deploy.yml`):**
    - `main` dalına birleştirilen değişikliklerde derleme çıktısını otomatik olarak GitHub Pages ortamına dağıtır.

@@ -7,6 +7,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import 'leaflet.markercluster';
 import {getMapIcon, userIcon} from '../../../components/map/mapIcons.tsx';
 import type {MapPoint} from '../types/mapData.ts';
+import {computeHeatmapCells, type PointDistanceMeasurement} from '../utils/geospatial.ts';
 import {detectInitialMapRenderPreset, type MapRenderPreset} from '../utils/mapPerformance.ts';
 import {getTileLayerConfig} from '../utils/mapTileConfig.ts';
 import {
@@ -28,6 +29,10 @@ interface OpenDataMapProps {
     selectedPoint: MapPoint | null;
     onMarkerClick: (point: MapPoint) => void;
     onUserLocationChange?: (location: [number, number]) => void;
+    onViewportBoundsChange?: (bounds: GeoBounds) => void;
+    showHeatmap?: boolean;
+    nearbyRadiusKm?: number | null;
+    measurement?: PointDistanceMeasurement | null;
     isDarkMode?: boolean;
 }
 
@@ -216,15 +221,88 @@ const readMapViewport = (map: L.Map): { bounds: GeoBounds; zoom: number } => {
     };
 };
 
+const SpatialOverlays = memo(({
+    points,
+    showHeatmap,
+    userLocation,
+    nearbyRadiusKm,
+    measurement,
+}: {
+    points: MapPoint[];
+    showHeatmap: boolean;
+    userLocation: [number, number] | null;
+    nearbyRadiusKm: number | null;
+    measurement: PointDistanceMeasurement | null;
+}) => {
+    const map = useMap();
+    const [zoom, setZoom] = useState(() => map.getZoom());
+    const [overlayGroup] = useState<L.LayerGroup>(() => L.layerGroup());
+
+    useEffect(() => {
+        const onZoom = () => setZoom(map.getZoom());
+        map.on('zoomend', onZoom);
+        map.addLayer(overlayGroup);
+        return () => {
+            map.off('zoomend', onZoom);
+            map.removeLayer(overlayGroup);
+        };
+    }, [map, overlayGroup]);
+
+    useEffect(() => {
+        overlayGroup.clearLayers();
+
+        if (showHeatmap && points.length > 0) {
+            const cells = computeHeatmapCells(points, zoom);
+            for (const cell of cells) {
+                const color = cell.intensity > 0.7 ? '#ef4444' : cell.intensity > 0.4 ? '#f97316' : '#0ea5e9';
+                const radius = Math.round(14 + cell.intensity * 26);
+                L.circleMarker([cell.latitude, cell.longitude], {
+                    radius,
+                    color: 'transparent',
+                    fillColor: color,
+                    fillOpacity: 0.22 + cell.intensity * 0.35,
+                    interactive: false,
+                }).addTo(overlayGroup);
+            }
+        }
+
+        if (nearbyRadiusKm && nearbyRadiusKm > 0 && userLocation) {
+            L.circle(userLocation, {
+                radius: nearbyRadiusKm * 1000,
+                color: '#0284c7',
+                weight: 2,
+                dashArray: '6 4',
+                fillColor: '#38bdf8',
+                fillOpacity: 0.08,
+                interactive: false,
+            }).addTo(overlayGroup);
+        }
+
+        if (measurement) {
+            L.polyline(measurement.polyline, {
+                color: '#7c3aed',
+                weight: 3,
+                dashArray: '8 6',
+            })
+                .bindTooltip(measurement.formattedDistance, {permanent: true, direction: 'center'})
+                .addTo(overlayGroup);
+        }
+    }, [overlayGroup, points, showHeatmap, zoom, userLocation, nearbyRadiusKm, measurement]);
+
+    return null;
+});
+
 const ClusteredMarkers = memo(({
     points,
     selectedPoint,
     onMarkerClick,
+    onViewportBoundsChange,
     preset,
 }: {
     points: MapPoint[];
     selectedPoint: MapPoint | null;
     onMarkerClick: (point: MapPoint) => void;
+    onViewportBoundsChange?: (bounds: GeoBounds) => void;
     preset: MapRenderPreset;
 }) => {
     const map = useMap();
@@ -260,9 +338,22 @@ const ClusteredMarkers = memo(({
     const markersByIdRef = useRef<Map<string, { marker: L.Marker; type: string }>>(new Map());
     const previousSelectedIdRef = useRef<string | null>(null);
 
+    const onViewportBoundsChangeRef = useRef(onViewportBoundsChange);
+    useEffect(() => {
+        onViewportBoundsChangeRef.current = onViewportBoundsChange;
+    }, [onViewportBoundsChange]);
+
     const syncViewport = useCallback(() => {
-        setViewport(readMapViewport(map));
+        const next = readMapViewport(map);
+        setViewport(next);
+        onViewportBoundsChangeRef.current?.(next.bounds);
     }, [map]);
+
+    useEffect(() => {
+        onViewportBoundsChangeRef.current?.(viewport.bounds);
+        // Report initial bounds once on mount
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         map.on('moveend zoomend', syncViewport);
@@ -446,7 +537,17 @@ const ClusteredMarkers = memo(({
     return null;
 });
 
-export const OpenDataMap = memo(({points, selectedPoint, onMarkerClick, onUserLocationChange, isDarkMode = false}: OpenDataMapProps) => {
+export const OpenDataMap = memo(({
+    points,
+    selectedPoint,
+    onMarkerClick,
+    onUserLocationChange,
+    onViewportBoundsChange,
+    showHeatmap = false,
+    nearbyRadiusKm = null,
+    measurement = null,
+    isDarkMode = false,
+}: OpenDataMapProps) => {
     const userLocation = useUserLocation();
     const [renderPreset] = useState<MapRenderPreset>(() => detectInitialMapRenderPreset());
 
@@ -477,10 +578,18 @@ export const OpenDataMap = memo(({points, selectedPoint, onMarkerClick, onUserLo
                 {userLocation && <ChangeView center={userLocation}/>}
                 <ZoomControl position="bottomright"/>
                 <LocationButton userLocation={userLocation} preset={renderPreset}/>
+                <SpatialOverlays
+                    points={points}
+                    showHeatmap={showHeatmap}
+                    userLocation={userLocation}
+                    nearbyRadiusKm={nearbyRadiusKm}
+                    measurement={measurement}
+                />
                 <ClusteredMarkers
                     points={points}
                     selectedPoint={selectedPoint}
                     onMarkerClick={onMarkerClick}
+                    onViewportBoundsChange={onViewportBoundsChange}
                     preset={renderPreset}
                 />
                 <UserLocationMarker userLocation={userLocation}/>

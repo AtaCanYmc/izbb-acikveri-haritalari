@@ -21,6 +21,10 @@ const DownloadModal = lazy(() =>
     import('../components/DownloadModal.tsx').then((module) => ({default: module.DownloadModal})),
 );
 
+const CkanDiscoveryModal = lazy(() =>
+    import('../components/CkanDiscoveryModal.tsx').then((module) => ({default: module.CkanDiscoveryModal})),
+);
+
 const DesktopSidebarToggleButton = ({
     isSidebarOpen,
     onToggle,
@@ -144,15 +148,28 @@ export const OpenDataMapPage = ({
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
     const [isDeveloperDocsOpen, setIsDeveloperDocsOpen] = useState(false);
+    const [isCkanDiscoveryOpen, setIsCkanDiscoveryOpen] = useState(false);
     const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
     const {activeMap, activeMapId, setMapId} = useMapQueryParam();
     const mapDefinition = activeMap;
     const {
         points,
+        totalCount,
+        distancesById,
+        filters,
+        updateFilters,
+        resetFilters,
+        hasFiltersActive,
+        filterOptions,
+        districtDensity,
         searchTerm,
         setSearchTerm,
         selectedPoint,
         setSelectedPoint,
+        measureTargetPoint,
+        setMeasureTargetPoint,
+        pointMeasurement,
+        setViewportBounds,
         loading,
         isSidebarOpen,
         setIsSidebarOpen,
@@ -160,11 +177,20 @@ export const OpenDataMapPage = ({
         lastUpdatedAt,
         errorMessage,
         reloadData,
+        copyShareableUrl,
         locationStatus,
         showLocationWarning,
         setShowLocationWarning,
         handleRetryLocationPermission,
-    } = useOpenDataMapPage(mapDefinition);
+    } = useOpenDataMapPage(mapDefinition, userLocation);
+
+    const handleOpenCkanDiscovery = useCallback(() => {
+        setIsCkanDiscoveryOpen(true);
+    }, []);
+
+    const handleCloseCkanDiscovery = useCallback(() => {
+        setIsCkanDiscoveryOpen(false);
+    }, []);
 
     const handleSelectPoint = useCallback((point: MapPoint) => {
         setSelectedPoint(point);
@@ -316,11 +342,25 @@ export const OpenDataMapPage = ({
                 mapDefinition={mapDef}
                 activeMapId={activeMapId || mapDef.id}
                 points={points}
+                totalCount={totalCount}
+                distancesById={distancesById}
                 selectedPoint={selectedPoint}
                 searchTerm={searchTerm}
+                filters={filters}
+                filterOptions={filterOptions}
+                hasFiltersActive={hasFiltersActive}
+                districtDensity={districtDensity}
+                pointMeasurement={pointMeasurement}
+                measureTargetPoint={measureTargetPoint}
+                hasUserLocation={Boolean(userLocation)}
                 onMapChange={setMapId}
                 onSearchChange={setSearchTerm}
+                onUpdateFilters={updateFilters}
+                onResetFilters={resetFilters}
+                onCopyShareableUrl={copyShareableUrl}
                 onSelectPoint={handleSelectPoint}
+                onSetMeasureTarget={setMeasureTargetPoint}
+                onOpenCkanDiscovery={handleOpenCkanDiscovery}
                 onBackToHome={handleBackToHome}
                 onCloseSidebar={handleCloseSidebar}
                 loading={loading}
@@ -361,6 +401,10 @@ export const OpenDataMapPage = ({
                             selectedPoint={selectedPoint}
                             onMarkerClick={handleSelectPoint}
                             onUserLocationChange={setUserLocation}
+                            onViewportBoundsChange={setViewportBounds}
+                            showHeatmap={filters.showHeatmap}
+                            nearbyRadiusKm={filters.nearbyOnly ? filters.radiusKm : null}
+                            measurement={pointMeasurement}
                             isDarkMode={isDarkMode}
                         />
                     </Suspense>
@@ -401,6 +445,16 @@ export const OpenDataMapPage = ({
                 onClose={handleCloseDeveloperDocs}
                 isDarkMode={isDarkMode}
             />
+
+            {isCkanDiscoveryOpen && (
+                <Suspense fallback={null}>
+                    <CkanDiscoveryModal
+                        isOpen={isCkanDiscoveryOpen}
+                        onClose={handleCloseCkanDiscovery}
+                        isDarkMode={isDarkMode}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 };

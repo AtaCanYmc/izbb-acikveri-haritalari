@@ -7,6 +7,8 @@ interface BaseMapPointInput {
     title: string;
     latitude: number;
     longitude: number;
+    district?: string;
+    neighborhood?: string;
     subtitle?: string;
     description?: string;
     badge?: string;
@@ -25,6 +27,8 @@ export const createMapPoint = (input: BaseMapPointInput): MapPoint => {
         description: input.description,
         latitude: input.latitude,
         longitude: input.longitude,
+        district: input.district,
+        neighborhood: input.neighborhood,
         badge: input.badge,
         detailLines: input.detailLines ?? [],
         actions: input.actions ?? [],

@@ -241,9 +241,9 @@ describe('mapDataAdapter (izmir-open-data-js v2.4.0)', () => {
         });
     });
 
-    describe('mapRegistry integrity (all 36 datasets)', () => {
-        it('ensures all 36 registered datasets have unique IDs, valid HTTPS source URLs, and loader functions', () => {
-            expect(mapRegistry).toHaveLength(36);
+    describe('mapRegistry integrity (all 42 datasets)', () => {
+        it('ensures all 42 registered datasets have unique IDs, valid HTTPS source URLs, and loader functions', () => {
+            expect(mapRegistry).toHaveLength(42);
             const ids = new Set<string>();
 
             for (const def of mapRegistry) {

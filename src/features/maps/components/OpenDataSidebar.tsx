@@ -1,10 +1,38 @@
 import {memo, useEffect, useRef, useState} from 'react';
-import {Download, Code, ArrowLeft, Search, X, Check, Sun, Moon, Contrast, RefreshCw, ExternalLink, AlertTriangle} from 'lucide-react';
+import {
+    Download,
+    Code,
+    ArrowLeft,
+    Search,
+    X,
+    Check,
+    Sun,
+    Moon,
+    Contrast,
+    RefreshCw,
+    ExternalLink,
+    AlertTriangle,
+    SlidersHorizontal,
+    Flame,
+    LocateFixed,
+    Share2,
+    BarChart3,
+    Ruler,
+    Database,
+    MapPin,
+} from 'lucide-react';
 import clsx from 'clsx';
 import {mapRegistry} from '../config/mapRegistry.ts';
 import type {MapDataSourceState} from '../hooks/useOpenDataMapPage.ts';
 import type {MapDefinition, MapPoint} from '../types/mapData.ts';
 import {getCategoryConfig} from '../utils/categoryMeta.ts';
+import type {FilterOptions, MapFilterState} from '../utils/filterUtils.ts';
+import {
+    formatDistance,
+    NEARBY_RADIUS_OPTIONS_KM,
+    type DistrictDensityStat,
+    type PointDistanceMeasurement,
+} from '../utils/geospatial.ts';
 import {sanitizeUrl} from '../../../utils/security.ts';
 import Footer from '../../../components/footer/footer.tsx';
 
@@ -37,11 +65,25 @@ interface OpenDataSidebarProps {
     mapDefinition: MapDefinition;
     activeMapId: string;
     points: MapPoint[];
+    totalCount?: number;
+    distancesById?: Map<string, number>;
     selectedPoint: MapPoint | null;
     searchTerm: string;
+    filters?: MapFilterState;
+    filterOptions?: FilterOptions;
+    hasFiltersActive?: boolean;
+    districtDensity?: DistrictDensityStat[];
+    pointMeasurement?: PointDistanceMeasurement | null;
+    measureTargetPoint?: MapPoint | null;
+    hasUserLocation?: boolean;
     onMapChange: (mapId: string) => void;
     onSearchChange: (value: string) => void;
+    onUpdateFilters?: (patch: Partial<MapFilterState>) => void;
+    onResetFilters?: () => void;
+    onCopyShareableUrl?: () => void;
     onSelectPoint: (point: MapPoint) => void;
+    onSetMeasureTarget?: (point: MapPoint | null) => void;
+    onOpenCkanDiscovery?: () => void;
     onBackToHome?: () => void;
     onCloseSidebar?: () => void;
     loading: boolean;
@@ -385,12 +427,305 @@ const DataFreshnessBar = memo(({
     );
 });
 
+const FilterAndSpatialToolbar = memo(({
+    filters,
+    filterOptions,
+    hasFiltersActive,
+    districtDensity,
+    hasUserLocation,
+    pointMeasurement,
+    onUpdateFilters,
+    onResetFilters,
+    onCopyShareableUrl,
+    onOpenCkanDiscovery,
+    onClearMeasurement,
+    isDarkMode,
+}: {
+    filters: MapFilterState;
+    filterOptions: FilterOptions;
+    hasFiltersActive: boolean;
+    districtDensity: DistrictDensityStat[];
+    hasUserLocation: boolean;
+    pointMeasurement: PointDistanceMeasurement | null;
+    onUpdateFilters: (patch: Partial<MapFilterState>) => void;
+    onResetFilters?: () => void;
+    onCopyShareableUrl?: () => void;
+    onOpenCkanDiscovery?: () => void;
+    onClearMeasurement?: () => void;
+    isDarkMode: boolean;
+}) => {
+    const [showFilters, setShowFilters] = useState(false);
+    const [showDensity, setShowDensity] = useState(false);
+
+    const chipClass = (active: boolean) =>
+        clsx(
+            'inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors min-h-[28px]',
+            active
+                ? 'bg-sky-600 border-sky-600 text-white'
+                : isDarkMode
+                    ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100',
+        );
+
+    const selectClass = clsx(
+        'w-full px-2 py-1.5 rounded-lg border text-[11px] font-medium outline-none',
+        isDarkMode
+            ? 'bg-slate-800 border-slate-700 text-slate-100 focus:border-sky-500'
+            : 'bg-white border-slate-200 text-slate-800 focus:border-sky-500',
+    );
+
+    return (
+        <div
+            className={clsx(
+                'px-4 py-2 border-b space-y-2 shrink-0',
+                isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50/70 border-slate-200',
+            )}
+        >
+            {/* Action Chips Row */}
+            <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                    type="button"
+                    onClick={() => setShowFilters((v) => !v)}
+                    aria-expanded={showFilters}
+                    className={chipClass(showFilters || Boolean(filters.district || filters.neighborhood || filters.badge))}
+                >
+                    <SlidersHorizontal size={11} />
+                    <span>Filtreler</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onUpdateFilters({syncViewport: !filters.syncViewport})}
+                    aria-pressed={filters.syncViewport}
+                    className={chipClass(filters.syncViewport)}
+                    title="Listeyi haritada görünen alanla senkronize et"
+                >
+                    <MapPin size={11} />
+                    <span>Alan</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onUpdateFilters({nearbyOnly: !filters.nearbyOnly})}
+                    aria-pressed={filters.nearbyOnly}
+                    disabled={!hasUserLocation && !filters.nearbyOnly}
+                    className={clsx(chipClass(filters.nearbyOnly), !hasUserLocation && !filters.nearbyOnly && 'opacity-50 cursor-not-allowed')}
+                    title={hasUserLocation ? 'Konumunuza yakın noktaları listele' : 'Önce konum izni verin'}
+                >
+                    <LocateFixed size={11} />
+                    <span>Yakınımda</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onUpdateFilters({showHeatmap: !filters.showHeatmap})}
+                    aria-pressed={filters.showHeatmap}
+                    className={chipClass(filters.showHeatmap)}
+                    title="Yoğunluk ısı haritası katmanını aç/kapat"
+                >
+                    <Flame size={11} />
+                    <span>Isı</span>
+                </button>
+                {districtDensity.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setShowDensity((v) => !v)}
+                        aria-expanded={showDensity}
+                        className={chipClass(showDensity)}
+                        title="İlçe bazında yoğunluk dağılımı"
+                    >
+                        <BarChart3 size={11} />
+                        <span>Yoğunluk</span>
+                    </button>
+                )}
+                {onOpenCkanDiscovery && (
+                    <button
+                        type="button"
+                        onClick={onOpenCkanDiscovery}
+                        className={chipClass(false)}
+                        title="CKAN Açık Veri Kataloğu'nda veri seti ara"
+                    >
+                        <Database size={11} />
+                        <span>CKAN</span>
+                    </button>
+                )}
+                {onCopyShareableUrl && (
+                    <button
+                        type="button"
+                        onClick={onCopyShareableUrl}
+                        aria-label="Filtre bağlantısını kopyala"
+                        className={chipClass(false)}
+                        title="Aktif filtreli URL bağlantısını kopyala"
+                    >
+                        <Share2 size={11} />
+                        <span>Paylaş</span>
+                    </button>
+                )}
+                {hasFiltersActive && onResetFilters && (
+                    <button
+                        type="button"
+                        onClick={onResetFilters}
+                        className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline ml-auto"
+                    >
+                        Temizle
+                    </button>
+                )}
+            </div>
+
+            {/* Nearby Radius Selector */}
+            {filters.nearbyOnly && (
+                <div className="flex items-center gap-1.5 text-[10px]">
+                    <span className="font-semibold opacity-75">Yarıçap:</span>
+                    {NEARBY_RADIUS_OPTIONS_KM.map((km) => (
+                        <button
+                            key={km}
+                            type="button"
+                            onClick={() => onUpdateFilters({radiusKm: km})}
+                            aria-pressed={filters.radiusKm === km}
+                            className={clsx(
+                                'px-1.5 py-0.5 rounded border font-mono font-semibold',
+                                filters.radiusKm === km
+                                    ? 'bg-sky-600 border-sky-600 text-white'
+                                    : isDarkMode
+                                        ? 'border-slate-700 bg-slate-800 text-slate-300'
+                                        : 'border-slate-200 bg-white text-slate-700',
+                            )}
+                        >
+                            {km} km
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {/* Multi-Criteria Dropdown Filters */}
+            {showFilters && (
+                <div className="grid grid-cols-1 gap-1.5 pt-1">
+                    {filterOptions.districts.length > 0 && (
+                        <div>
+                            <label htmlFor="filter-district" className="sr-only">İlçe filtresi</label>
+                            <select
+                                id="filter-district"
+                                aria-label="İlçe filtresi"
+                                value={filters.district}
+                                onChange={(e) => onUpdateFilters({district: e.target.value})}
+                                className={selectClass}
+                            >
+                                <option value="">Tüm İlçeler ({filterOptions.districts.length})</option>
+                                {filterOptions.districts.map((d) => (
+                                    <option key={d} value={d}>{d}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                    {filterOptions.neighborhoods.length > 0 && (
+                        <div>
+                            <label htmlFor="filter-neighborhood" className="sr-only">Mahalle filtresi</label>
+                            <select
+                                id="filter-neighborhood"
+                                aria-label="Mahalle filtresi"
+                                value={filters.neighborhood}
+                                onChange={(e) => onUpdateFilters({neighborhood: e.target.value})}
+                                className={selectClass}
+                            >
+                                <option value="">Tüm Mahalleler ({filterOptions.neighborhoods.length})</option>
+                                {filterOptions.neighborhoods.map((n) => (
+                                    <option key={n} value={n}>{n}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                    {filterOptions.badges.length > 0 && filterOptions.districts.length === 0 && (
+                        <div>
+                            <label htmlFor="filter-badge" className="sr-only">Kategori/Durum filtresi</label>
+                            <select
+                                id="filter-badge"
+                                aria-label="Kategori filtresi"
+                                value={filters.badge}
+                                onChange={(e) => onUpdateFilters({badge: e.target.value})}
+                                className={selectClass}
+                            >
+                                <option value="">Tüm Kategoriler ({filterOptions.badges.length})</option>
+                                {filterOptions.badges.map((b) => (
+                                    <option key={b} value={b}>{b}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* District Density Breakdown */}
+            {showDensity && districtDensity.length > 0 && (
+                <div className="space-y-1 pt-1 max-h-36 overflow-y-auto custom-scrollbar">
+                    <div className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                        İlçe Yoğunluk Dağılımı
+                    </div>
+                    {districtDensity.slice(0, 8).map((stat) => (
+                        <button
+                            key={stat.district}
+                            type="button"
+                            onClick={() =>
+                                onUpdateFilters({
+                                    district: stat.district === 'Belirtilmemiş'
+                                        ? ''
+                                        : filters.district === stat.district
+                                            ? ''
+                                            : stat.district,
+                                })
+                            }
+                            className="w-full text-left text-[10px] group"
+                        >
+                            <div className="flex justify-between mb-0.5">
+                                <span className="truncate font-medium group-hover:text-sky-600 dark:group-hover:text-sky-400">
+                                    {stat.district}
+                                </span>
+                                <span className="font-mono opacity-80">
+                                    {stat.count} ({stat.percentage}%)
+                                </span>
+                            </div>
+                            <div className={clsx('h-1.5 rounded-full overflow-hidden', isDarkMode ? 'bg-slate-800' : 'bg-slate-200')}>
+                                <div
+                                    className="h-full bg-sky-500 rounded-full"
+                                    style={{width: `${Math.max(4, stat.percentage)}%`}}
+                                />
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {/* Point-to-Point Measurement Banner */}
+            {pointMeasurement && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 text-[10px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <Ruler size={12} className="text-violet-600 dark:text-violet-400 shrink-0" />
+                        <span className="truncate font-semibold text-violet-800 dark:text-violet-200">
+                            {pointMeasurement.formattedDistance} ({pointMeasurement.from.title} ↔ {pointMeasurement.to.title})
+                        </span>
+                    </div>
+                    {onClearMeasurement && (
+                        <button
+                            type="button"
+                            onClick={onClearMeasurement}
+                            aria-label="Mesafe ölçümünü temizle"
+                            className="text-violet-600 dark:text-violet-300 hover:underline shrink-0"
+                        >
+                            Kapat
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+});
+
 const PointCard = memo(({
     point,
     optionId,
     isSelected,
     isFocused,
+    distanceKm,
+    canMeasure,
+    isMeasureTarget,
     onSelectPoint,
+    onSetMeasureTarget,
     onFocus,
     isDarkMode,
     itemRef,
@@ -399,7 +734,11 @@ const PointCard = memo(({
     optionId: string;
     isSelected: boolean;
     isFocused: boolean;
+    distanceKm?: number;
+    canMeasure?: boolean;
+    isMeasureTarget?: boolean;
     onSelectPoint: (point: MapPoint) => void;
+    onSetMeasureTarget?: (point: MapPoint | null) => void;
     onFocus: () => void;
     isDarkMode: boolean;
     itemRef: (node: HTMLDivElement | null) => void;
@@ -453,23 +792,47 @@ const PointCard = memo(({
                 </p>
             )}
 
-            <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px]">
-                {point.badge ? (
-                    <span className={clsx(
-                        'px-2 py-0.5 rounded font-mono font-medium uppercase',
-                        isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
-                    )}>
-                        {point.badge}
-                    </span>
-                ) : (
-                    <span />
-                )}
+            <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px]">
+                <div className="flex items-center gap-1.5 min-w-0">
+                    {point.badge ? (
+                        <span className={clsx(
+                            'px-2 py-0.5 rounded font-mono font-medium uppercase truncate',
+                            isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+                        )}>
+                            {point.badge}
+                        </span>
+                    ) : null}
+                    {distanceKm !== undefined && (
+                        <span className="px-1.5 py-0.5 rounded font-mono font-semibold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 shrink-0">
+                            {formatDistance(distanceKm)}
+                        </span>
+                    )}
+                </div>
 
-                {point.actions?.[0] && (
-                    <span className="font-semibold text-sky-600 dark:text-sky-400">
-                        {point.actions[0].label} &rarr;
-                    </span>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                    {canMeasure && !isSelected && onSetMeasureTarget && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onSetMeasureTarget(isMeasureTarget ? null : point);
+                            }}
+                            className={clsx(
+                                'inline-flex items-center gap-0.5 font-semibold hover:underline',
+                                isMeasureTarget ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'
+                            )}
+                            title="Seçili nokta ile arasındaki mesafeyi ölç"
+                        >
+                            <Ruler size={10} />
+                            <span>{isMeasureTarget ? 'Ölçülüyor' : 'Ölç'}</span>
+                        </button>
+                    )}
+                    {point.actions?.[0] && (
+                        <span className="font-semibold text-sky-600 dark:text-sky-400">
+                            {point.actions[0].label} &rarr;
+                        </span>
+                    )}
+                </div>
             </div>
         </div>
     );
@@ -478,15 +841,35 @@ const PointCard = memo(({
 const PointsList = ({
     mapDefinition,
     points,
+    totalCount,
+    distancesById,
     selectedPoint,
+    measureTargetPoint,
     onSelectPoint,
+    onSetMeasureTarget,
     onCloseSidebar,
     loading,
     isDarkMode,
     dataSource,
     errorMessage,
     onReloadData,
-}: Pick<OpenDataSidebarProps, 'mapDefinition' | 'points' | 'selectedPoint' | 'onSelectPoint' | 'onCloseSidebar' | 'loading' | 'isDarkMode' | 'dataSource' | 'errorMessage' | 'onReloadData'>) => {
+}: Pick<
+    OpenDataSidebarProps,
+    | 'mapDefinition'
+    | 'points'
+    | 'totalCount'
+    | 'distancesById'
+    | 'selectedPoint'
+    | 'measureTargetPoint'
+    | 'onSelectPoint'
+    | 'onSetMeasureTarget'
+    | 'onCloseSidebar'
+    | 'loading'
+    | 'isDarkMode'
+    | 'dataSource'
+    | 'errorMessage'
+    | 'onReloadData'
+>) => {
     const [focusedIndex, setFocusedIndex] = useState(0);
     const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -496,7 +879,7 @@ const PointsList = ({
         if (!selectedPoint) return;
         const selectedIdx = points.findIndex((p) => p.id === selectedPoint.id);
         if (selectedIdx >= 0) {
-            itemRefs.current[selectedIdx]?.scrollIntoView({block: 'nearest'});
+            itemRefs.current[selectedIdx]?.scrollIntoView?.({block: 'nearest'});
         }
     }, [selectedPoint, points]);
 
@@ -507,7 +890,7 @@ const PointsList = ({
         const node = itemRefs.current[clamped];
         if (node) {
             node.focus();
-            node.scrollIntoView({block: 'nearest'});
+            node.scrollIntoView?.({block: 'nearest'});
         }
     };
 
@@ -574,13 +957,23 @@ const PointsList = ({
 
     const activeOptionId = points[safeFocusedIndex] ? `point-option-${safeFocusedIndex}` : undefined;
 
+    const countSummary =
+        totalCount !== undefined && totalCount !== points.length
+            ? `${points.length} / ${totalCount} lokasyon`
+            : `${points.length} lokasyon bulundu`;
+
     return (
         <div className="flex-1 flex flex-col min-h-0">
-            <div className={clsx(
-                'px-4 py-2 border-b text-[11px] font-mono flex items-center justify-between shrink-0',
-                isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'
-            )}>
-                <span>{points.length} lokasyon bulundu</span>
+            <div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className={clsx(
+                    'px-4 py-2 border-b text-[11px] font-mono flex items-center justify-between shrink-0',
+                    isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+                )}
+            >
+                <span>{countSummary}</span>
                 <span className="text-[10px] opacity-75">↑↓ Gezin · Enter Seç</span>
             </div>
             <div
@@ -597,7 +990,11 @@ const PointsList = ({
                         optionId={`point-option-${index}`}
                         isSelected={selectedPoint?.id === point.id}
                         isFocused={index === safeFocusedIndex}
+                        distanceKm={distancesById?.get(point.id)}
+                        canMeasure={Boolean(selectedPoint)}
+                        isMeasureTarget={measureTargetPoint?.id === point.id}
                         onSelectPoint={onSelectPoint}
+                        onSetMeasureTarget={onSetMeasureTarget}
                         onFocus={() => setFocusedIndex(index)}
                         isDarkMode={isDarkMode}
                         itemRef={(node) => {
@@ -615,11 +1012,25 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
         mapDefinition,
         activeMapId,
         points,
+        totalCount,
+        distancesById,
         selectedPoint,
         searchTerm,
+        filters,
+        filterOptions,
+        hasFiltersActive = false,
+        districtDensity = [],
+        pointMeasurement = null,
+        measureTargetPoint = null,
+        hasUserLocation = false,
         onMapChange,
         onSearchChange,
+        onUpdateFilters,
+        onResetFilters,
+        onCopyShareableUrl,
         onSelectPoint,
+        onSetMeasureTarget,
+        onOpenCkanDiscovery,
         onBackToHome,
         onCloseSidebar,
         loading,
@@ -670,11 +1081,31 @@ export const OpenDataSidebar = memo((props: OpenDataSidebarProps) => {
                     onReloadData={onReloadData}
                     isDarkMode={isDarkMode}
                 />
+                {filters && filterOptions && onUpdateFilters && (
+                    <FilterAndSpatialToolbar
+                        filters={filters}
+                        filterOptions={filterOptions}
+                        hasFiltersActive={hasFiltersActive}
+                        districtDensity={districtDensity}
+                        hasUserLocation={hasUserLocation}
+                        pointMeasurement={pointMeasurement}
+                        onUpdateFilters={onUpdateFilters}
+                        onResetFilters={onResetFilters}
+                        onCopyShareableUrl={onCopyShareableUrl}
+                        onOpenCkanDiscovery={onOpenCkanDiscovery}
+                        onClearMeasurement={() => onSetMeasureTarget?.(null)}
+                        isDarkMode={isDarkMode}
+                    />
+                )}
                 <PointsList
                     mapDefinition={mapDefinition}
                     points={points}
+                    totalCount={totalCount}
+                    distancesById={distancesById}
                     selectedPoint={selectedPoint}
+                    measureTargetPoint={measureTargetPoint}
                     onSelectPoint={onSelectPoint}
+                    onSetMeasureTarget={onSetMeasureTarget}
                     onCloseSidebar={onCloseSidebar}
                     loading={loading}
                     isDarkMode={isDarkMode}

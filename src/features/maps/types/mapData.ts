@@ -6,6 +6,8 @@ export interface MapPoint {
     description?: string;
     latitude: number;
     longitude: number;
+    district?: string;
+    neighborhood?: string;
     detailLines: string[];
     badge?: string;
     actions?: MapPointAction[];

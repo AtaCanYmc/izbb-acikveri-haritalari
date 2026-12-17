@@ -71,15 +71,15 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### Advanced Search, Filtering & Shareable State (P1)
 
-- [ ] Multi-criteria simultaneous filtering by district (*ilçe*), neighborhood (*mahalle*), and category with live result counts.
-- [ ] Synchronize visible map bounds with the sidebar list view.
-- [ ] Persist active filters and search queries in URL query parameters (extending `useMapQueryParam`) for shareable links.
+- [x] Multi-criteria simultaneous filtering by district (*ilçe*), neighborhood (*mahalle*), and category with live result counts.
+- [x] Synchronize visible map bounds with the sidebar list view.
+- [x] Persist active filters and search queries in URL query parameters (extending `useMapQueryParam`) for shareable links.
 
 ### Testing, Quality & Accessibility (P1)
 
-- [ ] Add SDK/API integration tests (covering ESHOT, geographic datasets, and core map categories), interactive map component tests, and a Playwright end-to-end (E2E) suite.
-- [ ] Publish Vitest coverage reports and track Lighthouse / Core Web Vitals metrics in GitHub Actions CI.
-- [ ] Audit WCAG 2.2 AA compliance, improve screen reader announcements, and refine loading, empty, error, mobile filter drawer, and location permission states.
+- [x] Add SDK/API integration tests (covering ESHOT, geographic datasets, and core map categories), interactive map component tests, and a Playwright end-to-end (E2E) suite.
+- [x] Publish Vitest coverage reports and track Lighthouse / Core Web Vitals metrics in GitHub Actions CI.
+- [x] Audit WCAG 2.2 AA compliance, improve screen reader announcements, and refine loading, empty, error, mobile filter drawer, and location permission states.
 
 ---
 
@@ -87,10 +87,10 @@ This roadmap tracks engineering milestones, data reliability improvements, geosp
 
 ### Geospatial Analysis, Nearby Services & SDK Dataset Expansion (P1)
 
-- [ ] **Nearby Services:** List and sort municipal facilities by distance within a configurable radius of the user's location.
-- [ ] **Heatmaps & Density Analysis:** Visualize service distribution (parks, healthcare, culture, public services) by district with interactive heatmap layers.
-- [ ] **Spatial Queries:** Measure distances between points and list all services contained within a selected map area.
-- [ ] **CKAN & Service Namespace Expansion:** Leverage `izmir-open-data-js` v2.4.0 CKAN dataset search and newly exposed service namespaces to discover and add new map categories.
+- [x] **Nearby Services:** List and sort municipal facilities by distance within a configurable radius of the user's location.
+- [x] **Heatmaps & Density Analysis:** Visualize service distribution (parks, healthcare, culture, public services) by district with interactive heatmap layers.
+- [x] **Spatial Queries:** Measure distances between points and list all services contained within a selected map area.
+- [x] **CKAN & Service Namespace Expansion:** Leverage `izmir-open-data-js` v2.4.0 CKAN dataset search and newly exposed service namespaces to discover and add new map categories.
 
 ### Enhanced PWA & Offline Resilience (P2)
 

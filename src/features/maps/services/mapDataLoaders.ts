@@ -173,3 +173,28 @@ export const loadHistoricWaterStructures = async () => {
 export const loadHistoricStructures = async () => {
     return loadWrappedPoints('tarihi-yapı', () => izmirOpenDataClient.tarihi.getTarihiYapilarList());
 };
+
+// izmir-open-data-js v2.4.0 expanded service namespaces
+export const loadBisimStations = async () => {
+    return loadWrappedPoints('bisim', () => izmirOpenDataClient.bisim.getIstasyonList());
+};
+
+export const loadCitySquares = async () => {
+    return loadWrappedPoints('meydan', () => izmirOpenDataClient.cografi.getMeydanlarList());
+};
+
+export const loadSportsHalls = async () => {
+    return loadWrappedPoints('spor-salonu', () => izmirOpenDataClient.spor.getSporSalonlariList());
+};
+
+export const loadStadiums = async () => {
+    return loadWrappedPoints('stadyum', () => izmirOpenDataClient.spor.getStadyumlarList());
+};
+
+export const loadFireStations = async () => {
+    return loadWrappedPoints('itfaiye', () => izmirOpenDataClient.itfaiye.getGruplar());
+};
+
+export const loadBusTerminals = async () => {
+    return loadWrappedPoints('terminal', () => izmirOpenDataClient.tren.getOtobusTerminalleriList());
+};

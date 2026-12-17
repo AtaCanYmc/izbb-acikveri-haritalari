@@ -1,48 +1,112 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import toast from "react-hot-toast";
 import type {MapDefinition, MapPoint} from "../types/mapData.ts";
+import {
+    applyMapFilters,
+    buildUrlWithFilters,
+    DEFAULT_MAP_FILTERS,
+    extractFilterOptions,
+    hasActiveFilters,
+    readFiltersFromUrl,
+    type MapFilterState,
+} from "../utils/filterUtils.ts";
+import {
+    computeDistrictDensity,
+    measurePointToPoint,
+    type LatLngPoint,
+} from "../utils/geospatial.ts";
 import {readCachedMapEntry, recordMapView, writeCachedMapPoints} from "../utils/offlineCache.ts";
-import {normalizeTurkish} from "../utils/searchUtils.ts";
+import type {GeoBounds} from "../utils/viewportBounds.ts";
 import {useLocationPermission} from "./useLocationPermission.ts";
 
 export type MapDataSourceState = 'live' | 'cache' | 'stale-cache' | 'error' | null;
 
-const matchesSearch = (point: MapPoint, searchTerm: string) => {
-    const normalizedSearch = normalizeTurkish(searchTerm);
-
-    if (!normalizedSearch) {
-        return true;
+const getInitialFilters = (): MapFilterState => {
+    if (typeof window === 'undefined') {
+        return DEFAULT_MAP_FILTERS;
     }
-
-    const haystack = normalizeTurkish(
-        [
-            point.title,
-            point.subtitle,
-            point.description,
-            point.badge,
-            ...point.detailLines,
-        ]
-            .filter(Boolean)
-            .join(' '),
-    );
-
-    return haystack.includes(normalizedSearch);
+    return readFiltersFromUrl(window.location.search);
 };
 
-export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
+export const useOpenDataMapPage = (
+    mapDefinition: MapDefinition | null,
+    userLocation: [number, number] | null = null,
+) => {
     const [points, setPoints] = useState<MapPoint[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
+    const [filters, setFilters] = useState<MapFilterState>(getInitialFilters);
     const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
+    const [measureTargetPoint, setMeasureTargetPoint] = useState<MapPoint | null>(null);
+    const [viewportBounds, setViewportBounds] = useState<GeoBounds | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [dataSource, setDataSource] = useState<MapDataSourceState>(null);
     const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [reloadToken, setReloadToken] = useState(0);
+    const prevMapIdRef = useRef<string | null>(mapDefinition?.id ?? null);
     const locationPermission = useLocationPermission();
 
     const reloadData = useCallback(() => {
         setReloadToken((prev) => prev + 1);
+    }, []);
+
+    const updateFilters = useCallback((patch: Partial<MapFilterState>) => {
+        setFilters((prev) => {
+            const next = {...prev, ...patch};
+            // Reset neighborhood if district changed
+            if (patch.district !== undefined && patch.district !== prev.district) {
+                next.neighborhood = '';
+            }
+            return next;
+        });
+    }, []);
+
+    const setSearchTerm = useCallback((searchTerm: string) => {
+        updateFilters({searchTerm});
+    }, [updateFilters]);
+
+    const resetFilters = useCallback(() => {
+        setFilters(DEFAULT_MAP_FILTERS);
+        setMeasureTargetPoint(null);
+    }, []);
+
+    // Sync active filters to URL query string (preserving ?map=...)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !mapDefinition) {
+            return;
+        }
+        const nextQuery = buildUrlWithFilters(window.location.search, filters);
+        const nextUrl = `${window.location.pathname}${nextQuery}${window.location.hash}`;
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextUrl !== currentUrl) {
+            window.history.replaceState({}, '', nextUrl);
+        }
+    }, [filters, mapDefinition]);
+
+    // Sync on browser back/forward
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const onPopState = () => {
+            setFilters(readFiltersFromUrl(window.location.search));
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
+
+    const copyShareableUrl = useCallback(async () => {
+        if (typeof window === 'undefined') return false;
+        const shareUrl = window.location.href;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(shareUrl);
+                toast.success('Filtrelenmiş harita bağlantısı kopyalandı');
+                return true;
+            }
+        } catch {
+            // fallback below
+        }
+        toast.error('Bağlantı kopyalanamadı');
+        return false;
     }, []);
 
     useEffect(() => {
@@ -51,6 +115,7 @@ export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
         if (!mapDefinition) {
             setPoints([]);
             setSelectedPoint(null);
+            setMeasureTargetPoint(null);
             setLoading(false);
             setDataSource(null);
             setLastUpdatedAt(null);
@@ -79,6 +144,7 @@ export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
                 }
                 setPoints(nextPoints);
                 setSelectedPoint(null);
+                setMeasureTargetPoint(null);
                 const updatedAt = writeCachedMapPoints(mapDefinition.id, nextPoints);
                 setDataSource('live');
                 setLastUpdatedAt(updatedAt);
@@ -120,17 +186,39 @@ export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
     }, [mapDefinition, reloadToken]);
 
     useEffect(() => {
-        setSearchTerm('');
+        const nextId = mapDefinition?.id ?? null;
+        if (prevMapIdRef.current !== null && prevMapIdRef.current !== nextId) {
+            setFilters(DEFAULT_MAP_FILTERS);
+        }
+        prevMapIdRef.current = nextId;
         setSelectedPoint(null);
+        setMeasureTargetPoint(null);
 
         if (mapDefinition?.id && typeof window !== 'undefined' && window.plausible) {
             window.plausible('map_view', {props: {mapId: mapDefinition.id, mapTitle: mapDefinition.title}});
         }
     }, [mapDefinition?.id, mapDefinition?.title]);
 
-    const filteredPoints = useMemo(() => {
-        return points.filter((point) => matchesSearch(point, searchTerm));
-    }, [points, searchTerm]);
+    const userOrigin: LatLngPoint | null = useMemo(() => {
+        if (!userLocation) return null;
+        return {latitude: userLocation[0], longitude: userLocation[1]};
+    }, [userLocation]);
+
+    const filterOptions = useMemo(() => {
+        return extractFilterOptions(points, filters.district);
+    }, [points, filters.district]);
+
+    const {points: filteredPoints, distancesById} = useMemo(() => {
+        return applyMapFilters(points, filters, viewportBounds, userOrigin);
+    }, [points, filters, viewportBounds, userOrigin]);
+
+    const districtDensity = useMemo(() => {
+        return computeDistrictDensity(filteredPoints);
+    }, [filteredPoints]);
+
+    const pointMeasurement = useMemo(() => {
+        return measurePointToPoint(selectedPoint, measureTargetPoint);
+    }, [selectedPoint, measureTargetPoint]);
 
     useEffect(() => {
         if (!selectedPoint) {
@@ -146,10 +234,23 @@ export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
 
     return {
         points: filteredPoints,
-        searchTerm,
+        totalCount: points.length,
+        distancesById,
+        filters,
+        updateFilters,
+        resetFilters,
+        hasFiltersActive: hasActiveFilters(filters),
+        filterOptions,
+        districtDensity,
+        searchTerm: filters.searchTerm,
         setSearchTerm,
         selectedPoint,
         setSelectedPoint,
+        measureTargetPoint,
+        setMeasureTargetPoint,
+        pointMeasurement,
+        viewportBounds,
+        setViewportBounds,
         loading,
         isSidebarOpen,
         setIsSidebarOpen,
@@ -157,6 +258,7 @@ export const useOpenDataMapPage = (mapDefinition: MapDefinition | null) => {
         lastUpdatedAt,
         errorMessage,
         reloadData,
+        copyShareableUrl,
         ...locationPermission,
     };
 };

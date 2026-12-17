@@ -173,6 +173,7 @@ export const adaptEczanePayload = (rawPayload: unknown): MapPoint[] => {
                 description,
                 latitude: coords.latitude,
                 longitude: coords.longitude,
+                district: badge,
                 badge,
                 detailLines,
                 actions: compactActions([
@@ -257,6 +258,8 @@ export const adaptOnemliYerPayload = (prefix: string, rawPayload: unknown): MapP
                 description,
                 latitude: coords.latitude,
                 longitude: coords.longitude,
+                district: ilce,
+                neighborhood: mahalle,
                 badge: ilce,
                 detailLines: [
                     `Yol: ${yol ?? 'Bilinmiyor'}`,
