@@ -82,7 +82,7 @@ jobs:
         run: npm run test:coverage -- --run
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-coverage
           path: coverage/
@@ -157,7 +157,7 @@ jobs:
         run: npm run build
 
       - name: Run Lighthouse CI audit
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@v13
         with:
           uploadArtifacts: true
           temporaryPublicStorage: false
